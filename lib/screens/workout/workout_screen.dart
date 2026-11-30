@@ -10,6 +10,7 @@ import '../../services/workout_generator.dart' hide DatabaseHelper;
 import '../../services/week_analyzer.dart';
 import '../../services/fairy_reaction_service.dart';
 import '../../services/fairy_stats_service.dart';
+import '../../main.dart' show preloadedImages;
 import '../yoga/yoga_screen.dart';
 import '../trainer/trainer_screen.dart';
 import 'workout_detail_screen.dart';
@@ -215,33 +216,70 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       await FairyReactionService().setActiveProfile(null, null);
     }
   }
-
-  // 👇 ИЗМЕНЕНО: настоящий диалог вместо исчезающего баннера феи
+// 👇 ИЗМЕНЕНО: фея слева от текста, диалог центрирован,
+// кнопки на всю ширину (стиль остальных диалогов феи)
   Future<void> _showProfileChangedDialog(UserProfile profile) async {
+    final changed = _isMale ? 'изменил' : 'изменила';
     final update = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(children: [
-          Icon(Icons.tune_rounded, color: Color(0xFF6C5CE7), size: 32),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text('Настройки изменились', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Настройки изменились',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/fairy/fairy_happy.png',
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Ты $changed профиль. '
+                          'Не забудь обновить план под новые настройки',
+                      style: const TextStyle(fontSize: 15, color: Colors.grey),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Позже'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6C5CE7),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('Обновить план'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ]),
-        content: Text(
-          'Ты ${_isMale ? 'изменил' : 'изменила'} профиль — вес, цель или расписание. '
-              'Обновить план тренировок под новые настройки?',
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Позже')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6C5CE7)),
-            child: const Text('Обновить план'),
-          ),
-        ],
       ),
     );
 
@@ -251,6 +289,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       await _saveProfileHashAsDismissed(profile);
     }
   }
+
 
   // ═══ НОВОЕ: считаем РЕАЛЬНО завершённые циклы ═══
   Future<int> _countCompletedCycles(int profileId, int daysPerWeek) async {
@@ -687,14 +726,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           // 👇 БЕЙДЖ ЭНЕРГИИ
           EnergyBadge(profileId: _activeProfile!.id!),
 
-          // 👇 КНОПКА САДА
+          // 👇 КНОПКА САДА — иконка берётся из прегретого кэша,
+          // чтобы в Safari не появлялась с задержкой
           IconButton(
             tooltip: 'Сад Феи',
-            icon: Image.asset(
-              'assets/flowers/garden_icon.png',
+            icon: Image(
+              image: preloadedImages['garden_icon'] ??
+                  const AssetImage('assets/flowers/garden_icon.png'),
               width: 32,
               height: 32,
-              cacheWidth: 80,
               fit: BoxFit.contain,
             ),
             onPressed: () async {

@@ -4,9 +4,10 @@ import '../../models/workout_day.dart';
 import '../../models/exercise.dart';
 import '../../models/user_profile.dart';
 import '../../services/database_helper.dart';
-import '../../services/energy_service.dart';    // 👈 ДОБАВЛЕНО
-import '../../services/garden_service.dart';   // 👈 ДОБАВЛЕНО
+import '../../services/energy_service.dart';    // 👈 НАГРАДА
+import '../../services/garden_service.dart';   // 👈 НАГРАДА
 import '../../data/base_exercises.dart';
+import '../../services/workout_generator.dart'; // 👈 ФИЛЬТР ИНВЕНТАРЯ
 import 'workout_complete_screen.dart';
 
 class ChallengeAmrapScreen extends StatefulWidget {
@@ -154,9 +155,6 @@ class _ChallengeAmrapScreenState extends State<ChallengeAmrapScreen> {
   Future<void> _generateIsolations(int workoutDayId, UserProfile profile, int count) async {
     final allExercises = await DatabaseHelper.instance.getExercises();
     final allZones = ['chest', 'back', 'arms', 'shoulders', 'glutes', 'legs', 'abs'];
-    // 👇 v21: ограничения → зоны через карту из base_exercises.dart.
-    // Раньше 'knees'/'neck'/'shoulders' сравнивались с кодами зон напрямую
-    // и не срабатывали никогда — забытые зоны считались без учёта ограничений.
     final blockedZones = zonesBlockedByLimitations(profile.limitations);
     final focusZones = profile.focusAreas.map((e) => e.toLowerCase()).toList();
 
@@ -177,6 +175,18 @@ class _ChallengeAmrapScreenState extends State<ChallengeAmrapScreen> {
         if (usedIds.contains(e.id)) return false;
         if (isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
         if (usedFamilies.contains(getExerciseFamily(e.name))) return false;
+
+        // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего), уровень, ограничения
+        if (!WorkoutGenerator.matchesEquipment(
+          e,
+          profile.equipment,
+          homeEquipment: profile.homeEquipment,
+        )) {
+          return false;
+        }
+        if (profile.level == 'beginner' && e.difficulty == 'advanced') return false;
+        if (e.contraindications.any((c) => blockedZones.contains(c.toLowerCase()))) return false;
+
         return e.muscleGroups.contains(zone);
       }).toList()..shuffle();
 
@@ -206,6 +216,18 @@ class _ChallengeAmrapScreenState extends State<ChallengeAmrapScreen> {
           if (usedIds.contains(e.id)) return false;
           if (!isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
           if (usedFamilies.contains(getExerciseFamily(e.name))) return false;
+
+          // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего), уровень, ограничения
+          if (!WorkoutGenerator.matchesEquipment(
+            e,
+            profile.equipment,
+            homeEquipment: profile.homeEquipment,
+          )) {
+            return false;
+          }
+          if (profile.level == 'beginner' && e.difficulty == 'advanced') return false;
+          if (e.contraindications.any((c) => blockedZones.contains(c.toLowerCase()))) return false;
+
           return e.muscleGroups.contains(zone);
         }).toList()..shuffle();
 
@@ -235,6 +257,18 @@ class _ChallengeAmrapScreenState extends State<ChallengeAmrapScreen> {
         if (usedIds.contains(e.id)) return false;
         if (e.muscleGroups.contains('cardio')) return false;
         if (usedFamilies.contains(getExerciseFamily(e.name))) return false;
+
+        // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего), уровень, ограничения
+        if (!WorkoutGenerator.matchesEquipment(
+          e,
+          profile.equipment,
+          homeEquipment: profile.homeEquipment,
+        )) {
+          return false;
+        }
+        if (profile.level == 'beginner' && e.difficulty == 'advanced') return false;
+        if (e.contraindications.any((c) => blockedZones.contains(c.toLowerCase()))) return false;
+
         return availableZones.any((z) => e.muscleGroups.contains(z));
       }).toList()..shuffle();
 
@@ -343,4 +377,4 @@ class _ChallengeAmrapScreenState extends State<ChallengeAmrapScreen> {
     );
   }
 }
-// ⏸ КОНЕЦ ФАЙЛА challenge_amrap_screen.dart
+// ═══ КОНЕЦ ФАЙЛА challenge_amrap_screen.dart ═══

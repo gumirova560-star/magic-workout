@@ -4,6 +4,7 @@ import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
 import '../../services/database_helper.dart';
 import '../../data/base_exercises.dart';
+import '../../services/workout_generator.dart'; // 👈 ДОБАВЛЕНО ДЛЯ ПРОВЕРКИ ИНВЕНТАРЯ
 import '../exercise/exercise_picker_screen.dart';
 import 'challenge_300_screen.dart';
 
@@ -52,6 +53,19 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
         final matches = widget.allExercises.where((e) {
           final exName = e.name.toLowerCase();
           final targetName = name.toLowerCase();
+
+          // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего) и уровень
+          if (widget.profile != null) {
+            if (!WorkoutGenerator.matchesEquipment(
+              e,
+              widget.profile!.equipment,
+              homeEquipment: widget.profile!.homeEquipment,
+            )) {
+              return false;
+            }
+            if (widget.profile!.level == 'beginner' && e.difficulty == 'advanced') return false;
+          }
+
           return exName.contains(targetName);
         }).toList();
 
@@ -83,6 +97,19 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
           if (foundExercises.any((fe) => fe.id == e.id)) return false;
           if (e.muscleGroups.contains('cardio')) return false;
           if (e.name.toLowerCase().contains('гантел') || e.name.toLowerCase().contains('штанг')) return false;
+
+          // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего) и уровень
+          if (widget.profile != null) {
+            if (!WorkoutGenerator.matchesEquipment(
+              e,
+              widget.profile!.equipment,
+              homeEquipment: widget.profile!.homeEquipment,
+            )) {
+              return false;
+            }
+            if (widget.profile!.level == 'beginner' && e.difficulty == 'advanced') return false;
+          }
+
           return true;
         }).toList()..shuffle();
 
@@ -198,9 +225,6 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
   Future<void> _generateIsolations(int workoutDayId, UserProfile profile, int count, Set<int> selectedBaseIds) async {
     final allExercises = await DatabaseHelper.instance.getExercises();
     final allZones = ['chest', 'back', 'arms', 'shoulders', 'glutes', 'legs', 'abs'];
-    // 👇 v21: ограничения → зоны через карту из base_exercises.dart.
-    // Раньше 'knees'/'neck'/'shoulders' с кодами зон не совпадали
-    // и фильтр зон не срабатывал никогда.
     final blockedZones = zonesBlockedByLimitations(profile.limitations);
     final focusZones = profile.focusAreas.map((e) => e.toLowerCase()).toList();
 
@@ -209,7 +233,7 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
     final Set<int> usedIds = {...selectedBaseIds};
     final Set<String> usedFamilies = {};
 
-    // 👇 Добавляем семейства выбранных баз в игнор, чтобы не брать их же в изоляциях
+    // Добавляем семейства выбранных баз в игнор, чтобы не брать их же в изоляциях
     for (final id in selectedBaseIds) {
       final ex = allExercises.firstWhere((e) => e.id == id);
       usedFamilies.add(getExerciseFamily(ex.name));
@@ -218,7 +242,6 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
     bool isSafe(Exercise e) {
       final primaryZone = getExerciseZone(e).toLowerCase();
       if (blockedZones.contains(primaryZone)) return false;
-      // 👇 v21: точное пересечение кодов вместо substring-матчинга
       return !exerciseBlockedByLimitations(e, profile.limitations);
     }
 
@@ -229,6 +252,16 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
       if (ex.muscleGroups.contains('cardio')) return;
       if (usedFamilies.contains(getExerciseFamily(ex.name))) return;
       if (!isSafe(ex)) return;
+
+      // 👇 ПРОВЕРКИ: инвентарь (с учётом домашнего) и уровень
+      if (!WorkoutGenerator.matchesEquipment(
+        ex,
+        profile.equipment,
+        homeEquipment: profile.homeEquipment,
+      )) {
+        return;
+      }
+      if (profile.level == 'beginner' && ex.difficulty == 'advanced') return;
 
       usedIds.add(ex.id!);
       usedFamilies.add(getExerciseFamily(ex.name));
@@ -454,3 +487,4 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
     );
   }
 }
+// ═══ КОНЕЦ ФАЙЛА challenge_setup_screen.dart ═══

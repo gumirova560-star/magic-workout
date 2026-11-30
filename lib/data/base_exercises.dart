@@ -44,8 +44,12 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Болгарский выпад': ExerciseMeta('legs', ExerciseType.base),
   'Зашагивания на платформу': ExerciseMeta('legs', ExerciseType.base),
   'Приседания на одной ноге': ExerciseMeta('legs', ExerciseType.base),
-  'Боковые выпады гантелями': ExerciseMeta('legs', ExerciseType.base),
-  'Жим ногами в тренажёре': ExerciseMeta('legs', ExerciseType.base),
+  // 👇 ИСПРАВЛЕНО: точное имя из сид-данных («Боковые выпады
+  // гантелями» не матчится — упражнение падало в изоляцию)
+  'Боковые выпады с гантелями': ExerciseMeta('legs', ExerciseType.base),
+  // 👇 ИСПРАВЛЕНО: точное имя из сид-данных (с «(Leg Press)»
+  // и «тренажере» через «е» — прежний ключ не матчился)
+  'Жим ногами в тренажере (Leg Press)': ExerciseMeta('legs', ExerciseType.base),
   'Румынская тяга со штангой': ExerciseMeta('legs', ExerciseType.base),
   'Румынская тяга на одной ноге': ExerciseMeta('legs', ExerciseType.base),
   'Наклоны со штангой': ExerciseMeta('legs', ExerciseType.base),
@@ -135,6 +139,9 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Разведения гантелей в стороны': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи гантелями перед собой': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Разведения в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
+  // 👇 НОВОЕ: точное имя из сид-данных (для консистентности —
+  // эвристика и так даёт верный результат, но пусть будет в словаре)
+  'Разведения гантелей в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи гантелью в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Тяга гантелей к подбородку': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Обратные разведения в наклоне на скамье': ExerciseMeta('shoulders', ExerciseType.isolation),
@@ -142,6 +149,8 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Разведения гантелей на заднюю дельту (лёжа на животе)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Тяга резинки к лицу': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Обратная бабочка': ExerciseMeta('shoulders', ExerciseType.isolation),
+  // 👇 НОВОЕ: точное имя из сид-данных
+  'Обратная бабочка (Reverse Pec Deck)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи в сторону на нижнем блоке': ExerciseMeta('shoulders', ExerciseType.isolation),
   // 👇 НОВОЕ: домашние варианты с манжетами (зал использует гантели)
   'Махи руками в стороны с утяжелителями': ExerciseMeta('shoulders', ExerciseType.isolation),
@@ -179,8 +188,9 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Жим гантелей лёжа': ExerciseMeta('chest', ExerciseType.base),
   'Отжимания от пола': ExerciseMeta('chest', ExerciseType.base),
   'Жим штанги на наклонной скамье': ExerciseMeta('chest', ExerciseType.base),
-    // 👇 НОВОЕ: точное имя из сид-данных
-  'Жим в тренажере на плечи (Shoulder Press)': ExerciseMeta('shoulders', ExerciseType.base),
+  // 👇 НОВОЕ: точное имя из сид-данных (жим в тренажере —
+  // это жим на грудь, а не на плечи)
+  'Жим в тренажере (Chest Press)': ExerciseMeta('chest', ExerciseType.base),
   'Отжимания на брусьях (акцент на грудь)': ExerciseMeta('chest', ExerciseType.base),
   'Жим штанги лежа в Смите': ExerciseMeta('chest', ExerciseType.base),
   'Разведения гантелей лёжа': ExerciseMeta('chest', ExerciseType.isolation),
@@ -195,10 +205,13 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Жим гантелей сидя (для верха груди)': ExerciseMeta('chest', ExerciseType.isolation),
 };
 
+// 👇 ИСПРАВЛЕНО: нормализация ё/е — словарь больше не зависит
+// от того, написано «тренажёр» или «тренажере»
 ExerciseMeta? _lookupMeta(String name) {
-  final lower = name.toLowerCase().trim();
+  String norm(String s) => s.toLowerCase().replaceAll('ё', 'е').trim();
+  final n = norm(name);
   for (final entry in kAbsoluteExerciseDictionary.entries) {
-    if (entry.key.toLowerCase() == lower) return entry.value;
+    if (norm(entry.key) == n) return entry.value;
   }
   return null;
 }
@@ -292,18 +305,36 @@ String getExerciseFamily(String name) {
   // Спина: Пулловеры
   if (lower.contains('пуловер') || lower.contains('пулловер')) return 'pullover';
 
+  // 👇 ИСПРАВЛЕНО: плечевые жимы — ПЕРЕД грудными. Раньше
+  // «жим гантелей сидя», «жим штанги стоя», «жим Арнольда» и
+  // «жим в тренажере на плечи» ловились подстроками «жим гантелей»/
+  // «жим штанги»/«жим в тренажере» и проваливались в chest-семейство
+  // bench_press — из-за этого дедупликация по семьям считала их
+  // «одним и тем же» с жимами на грудь и молча пропускала.
+  // Плечи: Жимы
+  if (lower.contains('жим гантелей сидя') ||
+      lower.contains('жим штанги стоя') ||
+      lower.contains('жим арнольда') ||
+      lower.contains('жим гантелей в тренажёре') ||
+      lower.contains('жим гантелей в тренажере') ||
+      lower.contains('жим в тренажере на плечи') ||
+      lower.contains('жим в тренажёре на плечи')) {
+    return 'shoulder_press';
+  }
+
   // Грудь: Жимы
   if (lower.contains('жим штанги') || lower.contains('жим гантелей') || lower.contains('жим в тренажере') || lower.contains('жим в тренажёре')) return 'bench_press';
   // Грудь: Разведения/Сведения
+  // 👇 ИСПРАВЛЕНО: добавлено исключение по «дельт» — раньше
+  // «Разведения гантелей в наклоне (задняя дельта)» ловилось правилом
+  // chest_fly (падеж «дельта» не совпадал с исключением «заднюю дельту»)
   if (lower.contains('сведение рук') ||
       (lower.contains('бабочка') && !lower.contains('обратная бабочка')) ||
       ((lower.contains('разведения гантелей') || lower.contains('разведение гантелей')) &&
-          !lower.contains('в стороны') && !lower.contains('заднюю дельту'))) return 'chest_fly';
+          !lower.contains('в стороны') && !lower.contains('заднюю дельту') && !lower.contains('дельт'))) return 'chest_fly';
   // Грудь: Отжимания
   if (lower.contains('отжимания')) return 'pushup';
 
-  // Плечи: Жимы
-  if (lower.contains('жим гантелей сидя') || lower.contains('жим штанги стоя') || lower.contains('жим арнольда') || lower.contains('жим гантелей в тренажёре') || lower.contains('жим в тренажере на плечи')) return 'shoulder_press';
   // Плечи: Средняя дельта
   // 👇 НОВОЕ: домашние варианты с манжетами — те же семейства,
   // что у гантельных аналогов, чтобы не дублировались в одном дне.

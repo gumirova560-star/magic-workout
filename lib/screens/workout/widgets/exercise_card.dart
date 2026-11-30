@@ -107,6 +107,69 @@ class ExerciseCard extends StatelessWidget {
     return _isolationPhrases;
   }
 
+  // 👇 НОВОЕ: иконка упражнения. В режиме просмотра — просто картинка.
+  // В рабочем режиме — кнопка быстрой замены: тап по гантели открывает
+  // ReplaceExerciseScreen сразу, без меню и выбора причины.
+  // Маленький значок свапа в углу подсказывает, что тап здесь есть.
+  Widget _buildIcon(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool tappable = !isViewMode && onQuickReplace != null;
+
+    final iconBox = Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isCardio(ex)
+              ? const [Color(0xFFE17055), Color(0xFFFAB1A0)]
+              : const [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        isCardio(ex)
+            ? Icons.directions_run_rounded
+            : Icons.fitness_center,
+        color: Colors.white,
+        size: 22,
+      ),
+    );
+
+    if (!tappable) return iconBox;
+
+    return InkWell(
+      onTap: onQuickReplace,
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          iconBox,
+          // 👇 Значок свапа в углу — видимый жест быстрой замены
+          Positioned(
+            right: -3,
+            bottom: -3,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                Icons.swap_horiz_rounded,
+                size: 12,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -134,7 +197,7 @@ class ExerciseCard extends StatelessWidget {
     // null → некруговой режим (тоже считаем одним кругом — показываем).
     final bool isFirstCircle = circleIndex == null || circleIndex == 0;
 
-    // 👇 ИЗМЕНЕНО: плашка «Новое упражнение / Прошлый раз».
+    // 👇 НОВОЕ: плашка «Новое упражнение / Прошлый раз».
     // ДОМ — на КАЖДОМ силовом упражнении круга 1 (не только на первом):
     // пользователь видит статус по каждому упражнению. Круги 2–3 — чисто.
     // ЗАЛ — как раньше: только изоляция круга 1.
@@ -177,25 +240,8 @@ class ExerciseCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: isCardio
-                            ? const [Color(0xFFE17055), Color(0xFFFAB1A0)]
-                            : const [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      isCardio
-                          ? Icons.directions_run_rounded
-                          : Icons.fitness_center,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
+                  // 👇 Гантель теперь кнопка быстрой замены (а не просто иконка)
+                  _buildIcon(context),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Row(
@@ -285,31 +331,27 @@ class ExerciseCard extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    // 👇 ИЗМЕНЕНО: чип «НОВОЕ/СТАРОЕ» убран —
-                                    // статус упражнения показывает только
-                                    // баннер феи в круге 1. Паттерн + группы
-                                    // мышц оставляем во ВСЕХ кругах: это
-                                    // справочная информация, а не статус.
+                                    // 👇 ИЗМЕНЕНО: чипы без Flexible и эллипсиса —
+                                    // «ИЗОЛЯЦИЯ» / «БАЗА» / паттерн всегда
+                                    // влезают целиком. При нехватке места
+                                    // сокращается текст групп мышц (Expanded),
+                                    // а не чип.
                                     if (isHome && patternOf != null) ...[
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF6C5CE7)
-                                                .withValues(alpha: 0.1),
-                                            borderRadius:
-                                            BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            _patternLabel(patternOf!(ex)),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF6C5CE7),
-                                            ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF6C5CE7)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                          BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          _patternLabel(patternOf!(ex)),
+                                          style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF6C5CE7),
                                           ),
                                         ),
                                       ),
@@ -333,48 +375,40 @@ class ExerciseCard extends StatelessWidget {
                                     ]
                                     // ЗАЛ: старая логика (БАЗА / ИЗОЛЯЦИЯ)
                                     else if (isThisBase)
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF6C5CE7)
-                                                .withValues(alpha: 0.1),
-                                            borderRadius:
-                                            BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            'БАЗА - ${groupLabel(baseZone ?? '').toUpperCase()}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF6C5CE7),
-                                            ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF6C5CE7)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                          BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          'БАЗА - ${groupLabel(baseZone ?? '').toUpperCase()}',
+                                          style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF6C5CE7),
                                           ),
                                         ),
                                       )
                                     else ...[
-                                        Flexible(
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF00B894)
-                                                  .withValues(alpha: 0.1),
-                                              borderRadius:
-                                              BorderRadius.circular(4),
-                                            ),
-                                            child: const Text(
-                                              'ИЗОЛЯЦИЯ',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF00B894),
-                                              ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF00B894)
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                            BorderRadius.circular(4),
+                                          ),
+                                          child: const Text(
+                                            'ИЗОЛЯЦИЯ',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF00B894),
                                             ),
                                           ),
                                         ),
@@ -402,13 +436,9 @@ class ExerciseCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (!isViewMode && onQuickReplace != null)
-                          IconButton(
-                            icon: Icon(Icons.swap_horiz_rounded,
-                                color: theme.colorScheme.primary, size: 22),
-                            onPressed: onQuickReplace,
-                            tooltip: 'Быстрая замена',
-                          ),
+                        // 👇 ИЗМЕНЕНО: кнопка ↔ убрана — быстрая замена
+                        // переехала на иконку гантели (_buildIcon выше).
+                        // Освободившаяся ширина отходит названию.
                         IconButton(
                           icon: Icon(Icons.info_outline_rounded,
                               color: theme.colorScheme.primary, size: 22),

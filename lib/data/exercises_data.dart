@@ -529,7 +529,7 @@ List<Exercise> getExercisesPart1() {
     Exercise(
       name: 'Болгарский выпад',
       muscleGroups: ['quads', 'glutes'],
-      equipment: ['dumbbells'],
+      equipment: ['dumbbells', 'bench'], // 👇 ИСПРАВЛЕНО: добавлен bench (задняя стопа на скамье)
       difficulty: 'intermediate',
       description: 'Выпад с ногой на опоре — мощная база на ноги.',
       technique: '1. Задняя стопа на скамье\n2. Гантели в руках\n3. Опуститесь\n4. Вернитесь',
@@ -1061,7 +1061,7 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Подъем на бицепс на скамье Скотта',
       muscleGroups: ['biceps'],
-      equipment: ['barbell'],
+      equipment: ['barbell', 'bench'], // 👇 ИСПРАВЛЕНО: добавлен bench (опора на скамью)
       difficulty: 'intermediate',
       description: 'Изоляция бицепса на скамье.',
       technique: '1. Обопритесь на скамью\n2. Согните руки\n3. Опустите',
@@ -1083,7 +1083,7 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Отжимания от скамьи (трицепс)',
       muscleGroups: ['triceps'],
-      equipment: ['bodyweight'],
+      equipment: ['bench'], // 👇 ИСПРАВЛЕНО: было ['bodyweight'] — для дома нужна опора
       difficulty: 'beginner',
       description: 'Отжимания для трицепса.',
       technique: '1. Обопритесь на скамью\n2. Согните руки\n3. Разогните',
@@ -1414,7 +1414,7 @@ List<Exercise> getExercisesPart3() {
     Exercise(
       name: 'Отжимания от скамьи (обратные)',
       muscleGroups: ['chest', 'triceps'],
-      equipment: ['bodyweight'],
+      equipment: ['bench'], // 👇 ИСПРАВЛЕНО: было ['bodyweight'] — для дома нужна опора
       difficulty: 'beginner',
       description: 'Упражнение с собственным весом.',
       technique: '1. Обопритесь на скамью\n2. Опуститесь\n3. Вернитесь',
@@ -1972,7 +1972,7 @@ List<Exercise> getExercisesPart5() {
       equipment: ['resistance_band'],
       difficulty: 'beginner',
       description: 'Укрепляет ротаторную манжету.',
-      technique: '1. Резинка на уровне локтя\n2. Отведите предплечье наружу\n3. Вернитесь',
+      technique: '1. Резинка на уровне локтя\n2. Отведите предплечье наружu\n3. Вернитесь',
       mistakes: '❌ Отрыв локтя\n❌ Большая амплитуда',
       tips: '• 15 повторений на руку',
       imagePath: 'assets/exercises/external_rotation.jpg',

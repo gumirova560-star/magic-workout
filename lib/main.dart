@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // 👈 НОВОЕ: rootBundle
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_strategy/url_strategy.dart';
@@ -12,15 +13,32 @@ import 'services/data_initializer.dart';
 import 'services/theme_service.dart';
 import 'services/database_helper.dart';
 import 'services/fairy_reaction_service.dart';
-import 'services/notification_service.dart'; // 👈 ДОБАВИЛИ ИМПОРТ
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/profiles/profile_edit_screen.dart';
 
+// ═══ ПРЕДЗАГРУЗКА КАРТИНОК ═══
+// Глобальный кэш прегретых картинок. Ключ — логическое имя,
+// значение — готовый MemoryImage. Наполняется в main() до runApp,
+// читается в любом месте приложения: preloadedImages['garden_icon'].
+final preloadedImages = <String, ImageProvider>{};
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
+
+  // 👇 НОВОЕ: прогреваем иконку сада ДО запуска UI —
+  // скачивание стартует до Firebase и БД, поэтому к первому кадру
+  // файл уже в памяти, и иконка не «догоняет» интерфейс в Safari.
+  try {
+    final iconBytes = await rootBundle.load('assets/flowers/garden_icon.png');
+    preloadedImages['garden_icon'] =
+        MemoryImage(iconBytes.buffer.asUint8List());
+  } catch (e) {
+    debugPrint('Предзагрузка иконки сада не удалась: $e');
+  }
 
   // ИНИЦИАЛИЗАЦИЯ FIREBASE — только на мобильных платформах,
   // где есть сгенерированная конфигурация
@@ -152,7 +170,7 @@ class _MyAppState extends State<MyApp> {
     // Порядок проверки важен: онбординг старше требования профиля
     if (_showOnboarding) {
       return OnboardingScreen(
-        key: const ValueKey('onboarding'),
+        key: ValueKey('onboarding'),
         onFinish: _finishOnboarding,
       );
     }
@@ -164,3 +182,4 @@ class _MyAppState extends State<MyApp> {
     return const MainScreen(key: ValueKey('main_screen'));
   }
 }
+// ═══ КОНЕЦ ФАЙЛА main.dart ═══

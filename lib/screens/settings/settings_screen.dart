@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // 👈 НОВОЕ: для очистки ключей
+
 import '../../services/database_helper.dart';
 import '../../services/theme_service.dart';
+import '../../services/fairy_reaction_service.dart'; // 👈 НОВОЕ: сброс феи при удалении
 import '../achievements/achievements_screen.dart';
-import '../profiles/profiles_screen.dart'; // ⚠️ ИМПОРТ ПРОФИЛЯ
+import '../profiles/profiles_screen.dart';
 // 👇 ФИКС БАГА 5: живые счётчики из библиотек контента
 // (экран лежит в lib/screens/.../ — два ../ поднимают до lib/)
 import '../../data/exercises_data.dart';
@@ -77,9 +80,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
+
     for (final p in profiles) {
       await DatabaseHelper.instance.deleteProfile(p.id!);
     }
+
+    // 👇 НОВОЕ: чистим SharedPreferences — стики («3 недели подряд»),
+    // челленджи дня, прогресс, аватары (pref:-ключи) и активный профиль.
+    // Тему не трогаем — она общая для приложения.
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().toList();
+    for (final key in keys) {
+      if (key == 'theme_mode') continue;
+      await prefs.remove(key);
+    }
+
+    // Сбрасываем состояние феи — иначе она приветствует удалённого человека
+    await FairyReactionService().setActiveProfile(null, null);
+
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Профиль удалён')));
   }
@@ -277,3 +295,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+// ═══ КОНЕЦ ФАЙЛА settings_screen.dart ═══

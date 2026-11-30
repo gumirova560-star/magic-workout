@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb; // 👈 НОВОЕ: ветка веба
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
@@ -123,12 +124,16 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   }
 
   // ═══ АВАТАР ═══
-  // 👇 ИЗМЕНЕНО: фото сохраняется в файл, в БД — только путь.
-  // Base64-аватары старых профилей остаются читаемыми (обратная совместимость).
-  bool _isFilePath(String? value) => value != null && value.startsWith('/');
+  // Форматы аватара в БД (avatarPath):
+  //  1) "/path/to/file.jpg" — файл на устройстве (мобильное);
+  //  2) "pref:avatar_..."   — ключ в SharedPreferences, значение — base64 (веб);
+  //  3) "iVBORw0KGgo..."    — чистый base64 (легаси, обратная совместимость).
+  bool _isFilePath(String? value) =>
+      value != null && !value.startsWith('pref:') && value.startsWith('/');
 
   ImageProvider? _avatarImageProvider(String? avatarPath) {
     if (avatarPath == null || avatarPath.isEmpty) return null;
+    if (avatarPath.startsWith('pref:')) return null; // веб-формат: грузим асинхронно
     if (_isFilePath(avatarPath)) {
       final file = File(avatarPath);
       if (file.existsSync()) return FileImage(file);
@@ -152,32 +157,51 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     if (image == null) return;
 
     final bytes = await image.readAsBytes();
-    if (!mounted) return; // 👇 пользователь мог уйти с экрана во время чтения
+    if (!mounted) return; // пользователь мог уйти с экрана во время чтения
 
-    String newPath;
+    String newRef;
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final avatarsDir = Directory(p.join(dir.path, 'avatars'));
-      if (!avatarsDir.existsSync()) avatarsDir.createSync(recursive: true);
-      newPath = p.join(avatarsDir.path, 'avatar_${_profile!.id}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-      await File(newPath).writeAsBytes(bytes);
+      if (kIsWeb) {
+        // ВЕБ: файловой системы нет — кладём base64 в SharedPreferences,
+        // в профиль сохраняем ключ-ссылку "pref:..."
+        final prefs = await SharedPreferences.getInstance();
+        final key =
+            'avatar_${_profile!.id}_${DateTime.now().millisecondsSinceEpoch}';
+        await prefs.setString(key, base64Encode(bytes));
+        newRef = 'pref:$key';
+      } else {
+        // МОБИЛЬНОЕ: файл в documents/avatars, в БД — путь
+        final dir = await getApplicationDocumentsDirectory();
+        final avatarsDir = Directory(p.join(dir.path, 'avatars'));
+        if (!avatarsDir.existsSync()) avatarsDir.createSync(recursive: true);
+        newRef = p.join(avatarsDir.path,
+            'avatar_${_profile!.id}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        await File(newRef).writeAsBytes(bytes);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось сохранить фото: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось сохранить фото: $e')));
       }
       return;
     }
 
-    // Удаляем старый файл-аватар, если он был (base64-легаси не трогаем)
+    // Чистим старый аватар: файл — удаляем файл, pref: — удаляем ключ.
+    // Base64-легаси (без префикса) не трогаем.
     final oldPath = _profile!.avatarPath;
-    if (oldPath != null && _isFilePath(oldPath)) {
+    if (oldPath != null) {
       try {
-        final oldFile = File(oldPath);
-        if (oldFile.existsSync()) oldFile.deleteSync();
+        if (_isFilePath(oldPath)) {
+          final oldFile = File(oldPath);
+          if (oldFile.existsSync()) oldFile.deleteSync();
+        } else if (oldPath.startsWith('pref:')) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(oldPath.substring(5));
+        }
       } catch (_) {}
     }
 
-    final updatedProfile = _profile!.copyWith(avatarPath: newPath);
+    final updatedProfile = _profile!.copyWith(avatarPath: newRef);
     await DatabaseHelper.instance.updateProfile(updatedProfile);
 
     if (mounted) {
@@ -187,10 +211,67 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     }
   }
 
+  // 👇 НОВОЕ: виджет аватара с поддержкой веб-формата "pref:..."
+  Widget _buildAvatar(UserProfile profile) {
+    final theme = Theme.of(context);
+    final path = profile.avatarPath;
+    const placeholderStyle = TextStyle(
+      color: Color(0xFF6C5CE7),
+      fontSize: 40,
+      fontWeight: FontWeight.bold,
+    );
+
+    // ВЕБ: аватар хранится ключом в SharedPreferences — грузим асинхронно
+    if (path != null && path.startsWith('pref:')) {
+      return FutureBuilder<String?>(
+        future: SharedPreferences.getInstance()
+            .then((p) => p.getString(path.substring(5))),
+        builder: (context, snap) {
+          ImageProvider? provider;
+          if (snap.hasData && snap.data != null) {
+            try {
+              provider = MemoryImage(base64Decode(snap.data!));
+            } catch (_) {}
+          }
+          return CircleAvatar(
+            radius: 50,
+            backgroundColor:
+            theme.colorScheme.primary.withValues(alpha: 0.1),
+            backgroundImage: provider,
+            child: provider == null
+                ? Text(
+              profile.name.isNotEmpty
+                  ? profile.name[0].toUpperCase()
+                  : '?',
+              style: placeholderStyle.copyWith(
+                  color: theme.colorScheme.primary),
+            )
+                : null,
+          );
+        },
+      );
+    }
+
+    // Файл / base64-легаси — прежняя синхронная логика
+    final provider = _avatarImageProvider(path);
+    return CircleAvatar(
+      radius: 50,
+      backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+      backgroundImage: provider,
+      child: provider == null
+          ? Text(
+        profile.name.isNotEmpty ? profile.name[0].toUpperCase() : '?',
+        style: placeholderStyle.copyWith(
+            color: theme.colorScheme.primary),
+      )
+          : null,
+    );
+  }
+
   Future<void> _openEditor() async {
     if (_profile == null) return;
 
-    // 👇 НОВОЕ: запоминаем хеш до редактирования
+    // Запоминаем хеш до редактирования
     final hashBefore = _computeProfileHash(_profile!);
 
     final result = await Navigator.push(
@@ -215,7 +296,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         gender: updated.gender,
       );
 
-      // 👇 ИЗМЕНЕНО: триггерим «профиль изменён» только при реальной смене
+      // Триггерим «профиль изменён» только при реальной смене
       // значимых для плана полей. Открыл-закрыл редактор без правок — фея молчит.
       // Основную подсказку об обновлении плана всё равно ведёт хеш
       // в WorkoutScreen._shouldSuggestPlanUpdate, здесь — страховочный пуш.
@@ -338,23 +419,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           children: [
             GestureDetector(
               onTap: _pickAvatar,
-              child: CircleAvatar(
-                radius: 50,
-                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-                backgroundImage: _avatarImageProvider(profile.avatarPath),
-                child: _avatarImageProvider(profile.avatarPath) == null
-                    ? Text(
-                  profile.name.isNotEmpty
-                      ? profile.name[0].toUpperCase()
-                      : '?',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontSize: 40,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-                    : null,
-              ),
+              child: _buildAvatar(profile), // 👈 ИЗМЕНЕНО: новый виджет аватара
             ),
             const SizedBox(height: 16),
             Text(
@@ -369,7 +434,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                 profile.equipmentLabel),
             _infoRow(context, Icons.calendar_today_rounded,
                 '${profile.daysPerWeek} дней в неделю'),
-            // 👇 Выбранные дни тренировок («Вт, Пт» или «Не выбрано»)
+            // Выбранные дни тренировок («Вт, Пт» или «Не выбрано»)
             _infoRow(context, Icons.event_available_rounded,
                 profile.trainingWeekdaysLabel),
           ],
@@ -399,3 +464,4 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     );
   }
 }
+

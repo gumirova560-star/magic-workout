@@ -4,9 +4,10 @@ import '../../models/workout_day.dart';
 import '../../models/exercise.dart';
 import '../../models/user_profile.dart';
 import '../../services/database_helper.dart';
-import '../../services/energy_service.dart';    // 👈 ДОБАВЛЕНО
-import '../../services/garden_service.dart';   // 👈 ДОБАВЛЕНО
+import '../../services/energy_service.dart';    // 👈 НАГРАДА
+import '../../services/garden_service.dart';    // 👈 НАГРАДА
 import '../../data/base_exercises.dart';
+import '../../services/workout_generator.dart'; // 👈 ФИЛЬТР ИНВЕНТАРЯ
 import 'workout_complete_screen.dart';
 
 class ChallengeCardioScreen extends StatefulWidget {
@@ -45,11 +46,24 @@ class _ChallengeCardioScreenState extends State<ChallengeCardioScreen> {
 
   Future<void> _loadCardio() async {
     final all = await DatabaseHelper.instance.getExercises();
+    // 👇 Загружаем профиль, чтобы отфильтровать кардио по инвентарю:
+    // без этого «Канат» (machine) и «Скакалка» (jump_rope) попадали
+    // в стартовый список даже домашнему пользователю без них.
+    final profile = await DatabaseHelper.instance.getProfileById(widget.profileId);
+    final equipment = profile?.equipment ?? 'gym';
+    final homeEquipment = profile?.homeEquipment ?? const <String>[];
+
+    bool available(Exercise e) =>
+        WorkoutGenerator.matchesEquipment(e, equipment, homeEquipment: homeEquipment);
+
     final targetNames = ['Берпи', 'Джампинг Джек', 'Скакалка', 'Канат'];
     List<Exercise> found = [];
 
     for (final name in targetNames) {
-      final match = all.where((e) => e.name.toLowerCase().contains(name.toLowerCase())).toList();
+      final match = all.where((e) =>
+      e.name.toLowerCase().contains(name.toLowerCase()) &&
+          available(e)
+      ).toList();
       if (match.isNotEmpty && !found.any((f) => f.id == match.first.id)) {
         found.add(match.first);
       }
@@ -58,12 +72,15 @@ class _ChallengeCardioScreenState extends State<ChallengeCardioScreen> {
     if (found.length < 4) {
       final extraCardio = all.where((e) =>
       e.muscleGroups.contains('cardio') &&
+          available(e) &&
           !found.any((f) => f.id == e.id)
       ).toList();
       found.addAll(extraCardio);
     }
 
-    if (found.isEmpty) found = all.take(4).toList();
+    if (found.isEmpty) {
+      found = all.where(available).take(4).toList();
+    }
     if (found.length > 4) found = found.take(4).toList();
 
     if (mounted) {
@@ -185,13 +202,11 @@ class _ChallengeCardioScreenState extends State<ChallengeCardioScreen> {
     );
   }
 
-  // 👇 УМНАЯ ГЕНЕРАЦИЯ ИЗОЛЯЦИЙ (КАК В 300)
+  // 👇 УМНАЯ ГЕНЕРАЦИЯ ИЗОЛЯЦИЙ (КАК В 300 + ПРОВЕРКИ КАК В AMRAP)
   Future<void> _generateIsolations(int workoutDayId, UserProfile profile, int count, Set<int> selectedBaseIds) async {
     final allExercises = await DatabaseHelper.instance.getExercises();
     final allZones = ['chest', 'back', 'arms', 'shoulders', 'glutes', 'legs', 'abs'];
     // 👇 v21: ограничения → зоны через карту из base_exercises.dart.
-    // Раньше 'knees'/'neck'/'shoulders' с кодами зон не совпадали
-    // и фильтр зон не срабатывал никогда.
     final blockedZones = zonesBlockedByLimitations(profile.limitations);
     final focusZones = profile.focusAreas.map((e) => e.toLowerCase()).toList();
 
@@ -200,21 +215,26 @@ class _ChallengeCardioScreenState extends State<ChallengeCardioScreen> {
     final Set<int> usedIds = {...selectedBaseIds};
     final Set<String> usedFamilies = {};
 
-    bool isSafe(Exercise e) {
-      final primaryZone = getExerciseZone(e).toLowerCase();
-      if (blockedZones.contains(primaryZone)) return false;
-      // 👇 v21: точное пересечение кодов вместо substring-матчинга
-      return !exerciseBlockedByLimitations(e, profile.limitations);
+    // 👇 ОБЩИЕ ПРОВЕРКИ КАНДИДАТА: инвентарь (с учётом домашнего), уровень, ограничения
+    bool passesChecks(Exercise e) {
+      if (usedIds.contains(e.id)) return false;
+      if (e.muscleGroups.contains('cardio')) return false;
+      if (usedFamilies.contains(getExerciseFamily(e.name))) return false;
+      if (!WorkoutGenerator.matchesEquipment(
+        e,
+        profile.equipment,
+        homeEquipment: profile.homeEquipment,
+      )) {
+        return false;
+      }
+      if (profile.level == 'beginner' && e.difficulty == 'advanced') return false;
+      if (e.contraindications.any((c) => blockedZones.contains(c.toLowerCase()))) return false;
+      return true;
     }
 
     Future<void> tryAdd(Exercise ex) async {
       if (added >= count) return;
       if (ex.id == null) return;
-      if (usedIds.contains(ex.id)) return;
-      if (ex.muscleGroups.contains('cardio')) return;
-      if (usedFamilies.contains(getExerciseFamily(ex.name))) return;
-      if (!isSafe(ex)) return;
-
       usedIds.add(ex.id!);
       usedFamilies.add(getExerciseFamily(ex.name));
 
@@ -231,64 +251,69 @@ class _ChallengeCardioScreenState extends State<ChallengeCardioScreen> {
 
     final forgottenZones = allZones.where((z) => !blockedZones.contains(z) && !focusZones.contains(z)).toList();
 
-    // 1. Изоляции из забытых
+    // 1. Изоляции из забытых зон
     for (final zone in forgottenZones) {
       if (added >= count) break;
       final zoneExs = allExercises.where((e) {
         if (e.id == null) return false;
-        if (isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
+        if (isBaseExercise(e)) return false;
+        if (!passesChecks(e)) return false;
         return e.muscleGroups.contains(zone);
       }).toList()..shuffle();
       for (final ex in zoneExs) { if (added >= count) break; await tryAdd(ex); }
     }
 
-    // 2. Базы из забытых
+    // 2. Базы из забытых зон
     if (added < count) {
       for (final zone in forgottenZones) {
         if (added >= count) break;
         final zoneExs = allExercises.where((e) {
           if (e.id == null) return false;
-          if (!isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
+          if (!isBaseExercise(e)) return false;
+          if (!passesChecks(e)) return false;
           return e.muscleGroups.contains(zone);
         }).toList()..shuffle();
         for (final ex in zoneExs) { if (added >= count) break; await tryAdd(ex); }
       }
     }
 
-    // 3. Изоляции из фокусных
+    // 3. Изоляции из фокусных зон
     if (added < count) {
       for (final zone in focusZones) {
         if (added >= count) break;
         if (blockedZones.contains(zone)) continue;
         final zoneExs = allExercises.where((e) {
           if (e.id == null) return false;
-          if (isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
+          if (isBaseExercise(e)) return false;
+          if (!passesChecks(e)) return false;
           return e.muscleGroups.contains(zone);
         }).toList()..shuffle();
         for (final ex in zoneExs) { if (added >= count) break; await tryAdd(ex); }
       }
     }
 
-    // 4. Базы из фокусных
+    // 4. Базы из фокусных зон
     if (added < count) {
       for (final zone in focusZones) {
         if (added >= count) break;
         if (blockedZones.contains(zone)) continue;
         final zoneExs = allExercises.where((e) {
           if (e.id == null) return false;
-          if (!isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
+          if (!isBaseExercise(e)) return false;
+          if (!passesChecks(e)) return false;
           return e.muscleGroups.contains(zone);
         }).toList()..shuffle();
         for (final ex in zoneExs) { if (added >= count) break; await tryAdd(ex); }
       }
     }
 
-    // 5. Любые безопасные
+    // 5. Добивка любыми доступными
     if (added < count) {
+      final availableZones = allZones.where((z) => !blockedZones.contains(z)).toList();
       final fallbackExs = allExercises.where((e) {
         if (e.id == null) return false;
-        if (e.muscleGroups.contains('cardio')) return false;
-        return isSafe(e);
+        if (!passesChecks(e)) return false;
+        return availableZones.any((z) => e.muscleGroups.contains(z));
       }).toList()..shuffle();
       for (final ex in fallbackExs) { if (added >= count) break; await tryAdd(ex); }
     }

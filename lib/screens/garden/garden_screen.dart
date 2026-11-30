@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../../services/energy_service.dart';
 import '../../services/fairy_reaction_service.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+
 class GardenScreen extends StatefulWidget {
   final int profileId;
   const GardenScreen({super.key, required this.profileId});
@@ -21,8 +23,8 @@ class GardenScreen extends StatefulWidget {
 }
 
 class _GardenScreenState extends State<GardenScreen> {
-// Два слоя: пол (тропинки) и объекты. На одной клетке может быть
-// и тропинка, и объект одновременно.
+  // Два слоя: пол (тропинки) и объекты. На одной клетке может быть
+  // и тропинка, и объект одновременно.
   Map<int, Map<String, dynamic>> _gardenMap = {};
   Map<int, Map<String, dynamic>> _floorMap = {};
   int _energyBalance = 0;
@@ -32,15 +34,18 @@ class _GardenScreenState extends State<GardenScreen> {
 
   bool _isCapturing = false;
 
-// Размер клетки (логических пикселей)
+  // 👇 НОВОЕ: флаг однократного центрирования камеры
+  bool _cameraInitialized = false;
+
+  // Размер клетки (логических пикселей)
   static const double cellSize = 25.0; // было 20.0
 
-// Размеры сетки (20 на 40)
+  // Размеры сетки (20 на 40)
   static const int totalCols = 20;
   static const int totalRows = 40;
 
-// Сила подсветки клеток. Подбери на глаз: 0.05 — почти невидима,
-// 0.10 — отчётливая подсказка.
+  // Сила подсветки клеток. Подбери на глаз: 0.05 — почти невидима,
+  // 0.10 — отчётливая подсказка.
   static const double _gridLineAlpha = 0.08;
 
   @override
@@ -48,17 +53,6 @@ class _GardenScreenState extends State<GardenScreen> {
     super.initState();
     _transformationController = TransformationController();
     _loadGarden();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final screenSize = MediaQuery.of(context).size;
-// Центрируем камеру ровно на центре сада
-      const centerX = (totalCols / 2) * cellSize;
-      const centerY = (totalRows / 2) * cellSize;
-      final dx = (screenSize.width / 2) - centerX;
-      final dy = (screenSize.height / 2) - centerY;
-      _transformationController.value = Matrix4.translationValues(dx, dy, 0.0);
-    });
   }
 
   @override
@@ -73,7 +67,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
     if (!mounted) return; // страховка на случай закрытия экрана
 
-// Разделяем на два слоя: тропинки — в пол, остальное — в объекты
+    // Разделяем на два слоя: тропинки — в пол, остальное — в объекты
     final objects = <int, Map<String, dynamic>>{};
     final floors = <int, Map<String, dynamic>>{};
     for (final item in items) {
@@ -123,7 +117,7 @@ class _GardenScreenState extends State<GardenScreen> {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
 
-// 1. Фиолетовый градиентный фон
+      // 1. Фиолетовый градиентный фон
       final bgPaint = Paint()
         ..shader = ui.Gradient.linear(
           const Offset(0, 0),
@@ -138,7 +132,7 @@ class _GardenScreenState extends State<GardenScreen> {
       canvas.drawRect(
           const Rect.fromLTWH(0, 0, canvasWidth, canvasHeight), bgPaint);
 
-// 2. Вписываем сад по центру
+      // 2. Вписываем сад по центру
       double drawWidth = 960.0;
       double drawHeight = 1200.0;
       double targetRatio = drawWidth / drawHeight;
@@ -170,7 +164,7 @@ class _GardenScreenState extends State<GardenScreen> {
       );
 
       canvas.save();
-// 👇 было `RRect rrect` — спелл-чекер ругался на слово 'rrect'
+      // 👇 было `RRect rrect` — спелл-чекер ругался на слово 'rrect'
       RRect roundedFrame =
       RRect.fromRectAndRadius(dstRect, const Radius.circular(40));
       canvas.clipRRect(roundedFrame);
@@ -178,7 +172,7 @@ class _GardenScreenState extends State<GardenScreen> {
           Paint()..filterQuality = FilterQuality.high);
       canvas.restore();
 
-// Белая рамка
+      // Белая рамка
       canvas.drawRRect(
         roundedFrame,
         Paint()
@@ -187,7 +181,7 @@ class _GardenScreenState extends State<GardenScreen> {
           ..color = Colors.white,
       );
 
-// 3. Иконка и Фея сверху
+      // 3. Иконка и Фея сверху
       double iconSize = 120;
       canvas.drawImageRect(
         iconImage,
@@ -205,7 +199,7 @@ class _GardenScreenState extends State<GardenScreen> {
         Paint()..filterQuality = FilterQuality.high,
       );
 
-// 4. Текст сверху
+      // 4. Текст сверху
       final titlePainter = TextPainter(
         text: const TextSpan(
             text: 'Magic Workout',
@@ -231,7 +225,7 @@ class _GardenScreenState extends State<GardenScreen> {
       subtitlePainter.paint(
           canvas, Offset((canvasWidth - subtitlePainter.width) / 2, 180));
 
-// 5. Текст снизу
+      // 5. Текст снизу
       final footerText1 = TextPainter(
         text: const TextSpan(
             text: 'Вырасти свой собственный сад!',
@@ -267,7 +261,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
       final bytes = byteData.buffer.asUint8List();
 
-// Сохранение для веба
+      // Сохранение для веба
       if (kIsWeb) {
         final body = html.document.body; // страховка от null
         if (body != null) {
@@ -291,7 +285,7 @@ class _GardenScreenState extends State<GardenScreen> {
         return;
       }
 
-// Сохранение для мобилок
+      // Сохранение для мобилок
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/my_garden_story.png');
       await file.writeAsBytes(bytes);
@@ -318,7 +312,7 @@ class _GardenScreenState extends State<GardenScreen> {
       _showItemMenu(index, object);
       return;
     }
-// На клетке только тропинка (объекта нет) — открываем её меню
+    // На клетке только тропинка (объекта нет) — открываем её меню
     final floor = _floorMap[index];
     if (floor != null) {
       _showItemMenu(index, floor);
@@ -327,12 +321,12 @@ class _GardenScreenState extends State<GardenScreen> {
     _showGardenMenu(index);
   }
 
-// 👇 ИЗМЕНЕНО: добавлен отдельный диалог для завядшего цветка —
-// не купить, не убрать, только оживить за 30 ⚡
+  // 👇 ИЗМЕНЕНО: добавлен отдельный диалог для завядшего цветка —
+  // не купить, не убрать, только оживить за 30 ⚡
   void _showItemMenu(int index, Map<String, dynamic> item) {
     final String type = item['flowerType'] ?? '';
 
-// Завядший цветок: отдельное меню — только оживление за 30 ⚡
+    // Завядший цветок: отдельное меню — только оживление за 30 ⚡
     if (type == 'wilted') {
       showDialog(
         context: context,
@@ -409,8 +403,8 @@ class _GardenScreenState extends State<GardenScreen> {
                           .withValues(alpha: 0.5)),
                 ),
                 const SizedBox(height: 20),
-// Положить тропинку ПОД объект (кроме самой тропинки,
-// и только если пола там ещё нет)
+                // Положить тропинку ПОД объект (кроме самой тропинки,
+                // и только если пола там ещё нет)
                 if (type != 'stone' && !_floorMap.containsKey(index))
                   ListTile(
                     leading: const Icon(Icons.grid_on_rounded,
@@ -454,8 +448,8 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 
-// 👇 ИЗМЕНЕНО: добавлены 'legendary' и 'wilted'
-// Названия предметов в одном месте
+  // 👇 ИЗМЕНЕНО: добавлены 'legendary' и 'wilted'
+  // Названия предметов в одном месте
   static const Map<String, String> _itemTitles = {
     'arch': 'Розовая арка',
     'pond': 'Магический пруд',
@@ -472,7 +466,6 @@ class _GardenScreenState extends State<GardenScreen> {
     'wilted': 'Завядший цветок',
   };
 
-
   String _itemTitle(String type) => _itemTitles[type] ?? 'Растение';
 
   void _showGardenMenu(int index) {
@@ -481,9 +474,9 @@ class _GardenScreenState extends State<GardenScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-// 👇 Тема от контекста листа: фон листа теперь подстраивается
-// под тёмную/светлую тему (было зашито Colors.white — на тёмной
-// теме светлый текст становился невидимым)
+        // 👇 Тема от контекста листа: фон листа теперь подстраивается
+        // под тёмную/светлую тему (было зашито Colors.white — на тёмной
+        // теме светлый текст становился невидимым)
         final sheetTheme = Theme.of(ctx);
         return Container(
           constraints: BoxConstraints(
@@ -508,7 +501,7 @@ class _GardenScreenState extends State<GardenScreen> {
                             color: Colors.grey.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 16),
-// 👇 Заголовок отцентрирован
+                // 👇 Заголовок отцентрирован
                 Center(
                     child: Text(
                         'Создай свой сад (Баланс: $_energyBalance ⚡️)',
@@ -572,7 +565,7 @@ class _GardenScreenState extends State<GardenScreen> {
       subtitle: Text('$price ⚡️'),
       onTap: () async {
         Navigator.pop(ctx);
-// 👇 Сервис возвращает String?: null — успех, иначе причина отказа
+        // 👇 Сервис возвращает String?: null — успех, иначе причина отказа
         String? error;
         if (type == 'normal') {
           error = await GardenService.buyFlowerAtSlot(
@@ -595,8 +588,8 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 
-// Таблица визуалов: image — файл ассета, overflow — размер OverflowBox
-// (null = обычный Center), drag — размер feedback при перетаскивании.
+  // Таблица визуалов: image — файл ассета, overflow — размер OverflowBox
+  // (null = обычный Center), drag — размер feedback при перетаскивании.
   static const Map<String, ({String image, double? overflow, double drag})>
   _itemVisuals = {
     'normal': (image: 'flower_normal.png', overflow: null, drag: 38),
@@ -624,7 +617,7 @@ class _GardenScreenState extends State<GardenScreen> {
       );
     }
 
-// Тропинка заполняет всю клетку
+    // Тропинка заполняет всю клетку
     if (type == 'stone') {
       return Container(
         decoration: const BoxDecoration(
@@ -641,7 +634,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
     if (visuals.overflow != null) {
       if (type == 'lamp') {
-// особый случай: 90x130
+        // особый случай: 90x130
         return OverflowBox(
             maxWidth: 90, maxHeight: 130, child: buildImage(visuals.image));
       }
@@ -654,6 +647,7 @@ class _GardenScreenState extends State<GardenScreen> {
   }
 
   double _dragSizeFor(String type) => _itemVisuals[type]?.drag ?? 38;
+
   // ── Нижний слой: тропинки и пустые клетки (тапы, дропы, разлиновка) ──
   Widget _buildStoneLayer() {
     return GridView.builder(
@@ -901,51 +895,80 @@ class _GardenScreenState extends State<GardenScreen> {
                 ),
               ),
             Expanded(
-              child: InteractiveViewer(
-                transformationController: _transformationController,
-                constrained: false,
-                minScale: 0.1,
-                maxScale: 4.0,
-                boundaryMargin: const EdgeInsets.all(2000),
-                child: SizedBox(
-                  width: totalCols * cellSize, // 20 * 25 = 500
-                  height: totalRows * cellSize, // 40 * 25 = 1000
-                  // Stack: слои от нижнего к верхнему.
-                  // 1) трава  2) тропинки+пустые клетки  3) объекты
-                  child: Stack(
-                    children: [
-                      // 1. Трава тайлится своим натуральным размером
-                      Positioned.fill(
-                        child: ClipRect(
-                          child: Transform.scale(
-                            // Масштаб травы: меньше 1 — трава мельче.
-                            // Согласуй width/height контейнера (делятся на scale).
-                            scale: 0.6,
-                            child: Container(
-                              width: (totalCols * cellSize) / 0.6,
-                              height: (totalRows * cellSize) / 0.6,
-                              decoration: const BoxDecoration(
-                                image: DecorationImage(
-                                  image: AssetImage('assets/flowers/grass_bg.png'),
-                                  repeat: ImageRepeat.repeat,
+              child: LayoutBuilder(
+                builder: (context, viewport) {
+                  const double gardenW = totalCols * cellSize; // 500
+                  const double gardenH = totalRows * cellSize; // 1000
+
+                  // 👇 Минимальный зум: сад ровно закрывает видимую область.
+                  // Отдалить сильнее (до появления белых полей) нельзя.
+                  final double minScale = max(
+                    viewport.maxWidth / gardenW,
+                    viewport.maxHeight / gardenH,
+                  );
+                  final double maxScale = max(4.0, minScale);
+
+                  // Однократное центрирование камеры с учётом minScale
+                  if (!_cameraInitialized) {
+                    _cameraInitialized = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      final dx = (viewport.maxWidth - gardenW * minScale) / 2;
+                      final dy = (viewport.maxHeight - gardenH * minScale) / 2;
+                      _transformationController.value = Matrix4.identity()
+                        ..translate(dx, dy)
+                        ..scale(minScale);
+                    });
+                  }
+
+                  return InteractiveViewer(
+                    transformationController: _transformationController,
+                    constrained: false,
+                    minScale: minScale, // 👈 отдалить сильнее нельзя
+                    maxScale: maxScale,
+                    boundaryMargin: EdgeInsets.zero, // 👈 пан не выпустит за края
+                    clipBehavior: Clip.hardEdge,
+                    child: SizedBox(
+                      width: gardenW,
+                      height: gardenH,
+                      // Stack: слои от нижнего к верхнему.
+                      // 1) трава  2) тропинки+пустые клетки  3) объекты
+                      child: Stack(
+                        children: [
+                          // 1. Трава тайлится своим натуральным размером
+                          Positioned.fill(
+                            child: ClipRect(
+                              child: Transform.scale(
+                                // Масштаб травы: меньше 1 — трава мельче.
+                                // Согласуй width/height контейнера (делятся на scale).
+                                scale: 0.6,
+                                child: Container(
+                                  width: gardenW / 0.6,
+                                  height: gardenH / 0.6,
+                                  decoration: const BoxDecoration(
+                                    image: DecorationImage(
+                                      image: AssetImage('assets/flowers/grass_bg.png'),
+                                      repeat: ImageRepeat.repeat,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+
+                          // 2. НИЖНИЙ слой: тропинки и пустые клетки
+                          // (тапы, приём перетаскивания, разлиновка)
+                          _buildStoneLayer(),
+
+                          // 3. ВЕРХНИЙ слой: все объекты поверх тропинок.
+                          // Пустые клетки — SizedBox.shrink(), касания
+                          // проваливаются на нижний слой
+                          _buildObjectLayer(),
+                        ],
                       ),
-
-                      // 2. НИЖНИЙ слой: тропинки и пустые клетки
-                      // (тапы, приём перетаскивания, разлиновка)
-                      _buildStoneLayer(),
-
-                      // 3. ВЕРХНИЙ слой: все объекты поверх тропинок.
-                      // Пустые клетки — SizedBox.shrink(), касания
-                      // проваливаются на нижний слой
-                      _buildObjectLayer(),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

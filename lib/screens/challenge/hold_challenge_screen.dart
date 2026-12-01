@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/daily_challenge.dart';
 import '../../data/challenge_data.dart';
+import '../../data/exercise_images.dart';
 import '../../services/challenge_service.dart';
 import '../../services/database_helper.dart';
 
@@ -293,6 +294,7 @@ class _HoldChallengeScreenState extends State<HoldChallengeScreen> {
           child: Column(
             children: [
               const Spacer(),
+              ExerciseImage(taskId: widget.challenge.taskId), // 👈 картинка упражнения
               _buildTimerCircle(config),
               const SizedBox(height: 24),
               _buildHint(),

@@ -6,6 +6,7 @@ import '../../services/fairy_reaction_service.dart';
 import '../../widgets/weight_chart.dart';
 import '../../widgets/weekly_bar_chart.dart';
 import '../../widgets/training_calendar.dart';
+import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
 import 'exercise_analysis_screen.dart';
 import 'transformation_screen.dart';
 
@@ -98,7 +99,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
 
     final completed =
-        history.where((w) => w.status == 'completed').toList();
+    history.where((w) => w.status == 'completed').toList();
 
     int totalMin = 0;
     for (final w in completed) {
@@ -129,10 +130,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     double volume = 0;
     for (final w in completed) {
       final exercises =
-          await DatabaseHelper.instance.getWorkoutExercises(w.id!);
+      await DatabaseHelper.instance.getWorkoutExercises(w.id!);
       for (final we in exercises) {
         final sets =
-            await DatabaseHelper.instance.getWorkoutSets(we.id!);
+        await DatabaseHelper.instance.getWorkoutSets(we.id!);
         for (final s in sets) {
           if (s.completed && s.weight != null && s.reps != null) {
             volume += s.weight! * s.reps!;
@@ -145,7 +146,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final seenIds = <int>{};
     for (final w in completed) {
       final exercises =
-          await DatabaseHelper.instance.getWorkoutExercises(w.id!);
+      await DatabaseHelper.instance.getWorkoutExercises(w.id!);
       for (final we in exercises) {
         if (we.itemType != 'exercise' || we.isCoolDown) continue;
         final id = we.replacedByItemId ?? we.itemId;
@@ -283,6 +284,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Прогресс'),
+        // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
+        actions: const [
+          HeaderActionsRow(),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
@@ -493,12 +498,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   Widget _statCard(
-    BuildContext context, {
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color color,
-  }) {
+      BuildContext context, {
+        required IconData icon,
+        required String value,
+        required String label,
+        required Color color,
+      }) {
     final theme = Theme.of(context);
 
     return Container(

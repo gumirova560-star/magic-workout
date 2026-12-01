@@ -104,7 +104,10 @@ class NotificationService {
       body,
       scheduledDate,
       details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      // inexact вместо exact: на Android 14+ точные будильники запрещены
+      // по умолчанию, а для ежедневного напоминания точность до секунды
+      // не нужна — система доставит уведомление в пределах нескольких минут.
+      androidScheduleMode: AndroidScheduleMode.inexact,
       uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time, // Повторять каждый день
     );

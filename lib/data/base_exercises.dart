@@ -11,6 +11,8 @@ class ExerciseMeta {
 const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   // ═══ ЯГОДИЦЫ ═══
   'Ягодичный мост': ExerciseMeta('glutes', ExerciseType.base),
+  // 👇 ИЗМЕНЕНО: добавлено — в exercises_data.dart есть отдельное упражнение,
+  // без этой строки уходило в фолбэк по muscleGroups и считалось изоляцией
   'Ягодичный мост со штангой': ExerciseMeta('glutes', ExerciseType.base),
   'Хип-траст': ExerciseMeta('glutes', ExerciseType.base),
   'Реверанс-выпад': ExerciseMeta('glutes', ExerciseType.base),
@@ -32,7 +34,6 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Разгибание бедра в тренажёре': ExerciseMeta('glutes', ExerciseType.isolation),
   'Тяга ноги назад с нижнего блока': ExerciseMeta('glutes', ExerciseType.isolation),
   'Фрог-памп': ExerciseMeta('glutes', ExerciseType.isolation),
-  // 👇 НОВОЕ: варианты с утяжелителями (манжеты на ноги)
   'Отведение ноги в сторону с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
   'Махи ногой назад с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
 
@@ -44,11 +45,7 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Болгарский выпад': ExerciseMeta('legs', ExerciseType.base),
   'Зашагивания на платформу': ExerciseMeta('legs', ExerciseType.base),
   'Приседания на одной ноге': ExerciseMeta('legs', ExerciseType.base),
-  // 👇 ИСПРАВЛЕНО: точное имя из сид-данных («Боковые выпады
-  // гантелями» не матчится — упражнение падало в изоляцию)
   'Боковые выпады с гантелями': ExerciseMeta('legs', ExerciseType.base),
-  // 👇 ИСПРАВЛЕНО: точное имя из сид-данных (с «(Leg Press)»
-  // и «тренажере» через «е» — прежний ключ не матчился)
   'Жим ногами в тренажере (Leg Press)': ExerciseMeta('legs', ExerciseType.base),
   'Румынская тяга со штангой': ExerciseMeta('legs', ExerciseType.base),
   'Румынская тяга на одной ноге': ExerciseMeta('legs', ExerciseType.base),
@@ -58,13 +55,18 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Боковые выпады с собственным весом': ExerciseMeta('legs', ExerciseType.base),
   'Приседания сумо с собственным весом': ExerciseMeta('legs', ExerciseType.base),
   'Гакк-приседания': ExerciseMeta('legs', ExerciseType.base),
-  // 👇 НОВОЕ: точное имя из сид-данных — иначе упражнение
-  // не матчится со словарём и падает в изоляцию
   'Гакк-приседания (Hack Squat)': ExerciseMeta('legs', ExerciseType.base),
   'Приседания в тренажере Смита': ExerciseMeta('legs', ExerciseType.base),
-  // 👇 НОВОЕ: варианты с утяжелителями
   'Выпады назад с утяжелителями': ExerciseMeta('legs', ExerciseType.base),
   'Подъёмы на носки с утяжелителями': ExerciseMeta('legs', ExerciseType.isolation),
+
+  // 👇 НОВОЕ (дек 2025): домашние варианты приседаний под резинку/без веса —
+  // расширяют squat-пул, который для дома выживал в единственном числе
+  'Приседания с резинкой над коленями': ExerciseMeta('legs', ExerciseType.base),
+  'Приседания плие': ExerciseMeta('legs', ExerciseType.base),
+  'Приседания плие с резинкой': ExerciseMeta('legs', ExerciseType.base),
+  'Приседания с паузой': ExerciseMeta('legs', ExerciseType.base),
+  'Приседания на стул': ExerciseMeta('legs', ExerciseType.base),
 
   'Подъёмы на носки стоя': ExerciseMeta('legs', ExerciseType.base),
   'Подъёмы на носки сидя': ExerciseMeta('legs', ExerciseType.base),
@@ -110,6 +112,8 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Dead Bug': ExerciseMeta('abs', ExerciseType.isolation),
   'Bird Dog': ExerciseMeta('abs', ExerciseType.isolation),
   'Вакуум живота': ExerciseMeta('abs', ExerciseType.isolation),
+  // 👇 НОВОЕ (дек 2025): маятник — косые + пресс, изоляция без веса
+  'Маятник': ExerciseMeta('abs', ExerciseType.isolation),
 
   // ═══ РУКИ ═══
   'Подъём гантелей на бицепс': ExerciseMeta('arms', ExerciseType.base),
@@ -135,12 +139,13 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Тяга штанги к подбородку': ExerciseMeta('shoulders', ExerciseType.base),
   'Жим Арнольда': ExerciseMeta('shoulders', ExerciseType.base),
   'Жим гантелей в тренажёре Смита': ExerciseMeta('shoulders', ExerciseType.base),
-  'Жим в тренажере на плечи': ExerciseMeta('shoulders', ExerciseType.base),
+  // 👇 ИЗМЕНЕНО: ключ приведён к точному имени из exercises_data.dart —
+  // раньше словарь знал только «Жим в тренажере на плечи» без скобок,
+  // и точное совпадение не находилось
+  'Жим в тренажере на плечи (Shoulder Press)': ExerciseMeta('shoulders', ExerciseType.base),
   'Разведения гантелей в стороны': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи гантелями перед собой': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Разведения в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
-  // 👇 НОВОЕ: точное имя из сид-данных (для консистентности —
-  // эвристика и так даёт верный результат, но пусть будет в словаре)
   'Разведения гантелей в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи гантелью в наклоне (задняя дельта)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Тяга гантелей к подбородку': ExerciseMeta('shoulders', ExerciseType.isolation),
@@ -149,10 +154,8 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Разведения гантелей на заднюю дельту (лёжа на животе)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Тяга резинки к лицу': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Обратная бабочка': ExerciseMeta('shoulders', ExerciseType.isolation),
-  // 👇 НОВОЕ: точное имя из сид-данных
   'Обратная бабочка (Reverse Pec Deck)': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи в сторону на нижнем блоке': ExerciseMeta('shoulders', ExerciseType.isolation),
-  // 👇 НОВОЕ: домашние варианты с манжетами (зал использует гантели)
   'Махи руками в стороны с утяжелителями': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Махи руками перед собой с утяжелителями': ExerciseMeta('shoulders', ExerciseType.isolation),
   'Разведения в наклоне с утяжелителями': ExerciseMeta('shoulders', ExerciseType.isolation),
@@ -166,41 +169,36 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Тяга штанги в наклоне': ExerciseMeta('back', ExerciseType.base),
   'Тяга нижнего блока к поясу': ExerciseMeta('back', ExerciseType.base),
   'Тяга Т-грифа': ExerciseMeta('back', ExerciseType.base),
-  // 👇 НОВОЕ: точное имя из сид-данных
   'Тяга Т-грифа (T-Bar Row)': ExerciseMeta('back', ExerciseType.base),
   'Тяга штанги в наклоне обратным хватом': ExerciseMeta('back', ExerciseType.isolation),
   'Разведения в наклоне на трапеции': ExerciseMeta('back', ExerciseType.isolation),
-  // 👇 ИЗМЕНЕНО: тяга гантели — это compound (спина + бицепс), а не изоляция
   'Тяга гантели одной рукой': ExerciseMeta('back', ExerciseType.base),
   'Тяга гантели к поясу (в наклоне)': ExerciseMeta('back', ExerciseType.base),
   'Тяга резинки к поясу': ExerciseMeta('back', ExerciseType.isolation),
   'Пуловер с гантелью': ExerciseMeta('back', ExerciseType.isolation),
   'Пулловер на верхнем блоке': ExerciseMeta('back', ExerciseType.isolation),
   'Лодочка': ExerciseMeta('back', ExerciseType.isolation),
-  // 👇 НОВОЕ: bodyweight-упражнение на спину — второй кандидат
-  // в pull-фолбэк для дома без инвентаря (турник/резинка не выбраны).
-  // «Супермен» отдельно не добавляем — это та же «Лодочка» (imagePath
-  // в сид-данных совпадает), а «Упражнение YTW» уже есть в базе.
   'Обратная планка': ExerciseMeta('back', ExerciseType.isolation),
+
+  // 👇 НОВОЕ (дек 2025): тяги резинки — расширяют pull-пул для дома
+  'Тяга резинки одной рукой': ExerciseMeta('back', ExerciseType.base),
+  'Тяга резинки сверху': ExerciseMeta('back', ExerciseType.base),
+  'Тяга резинки в наклоне': ExerciseMeta('back', ExerciseType.base),
 
   // ═══ ГРУДЬ ═══
   'Жим штанги лёжа': ExerciseMeta('chest', ExerciseType.base),
   'Жим гантелей лёжа': ExerciseMeta('chest', ExerciseType.base),
   'Отжимания от пола': ExerciseMeta('chest', ExerciseType.base),
   'Жим штанги на наклонной скамье': ExerciseMeta('chest', ExerciseType.base),
-  // 👇 НОВОЕ: точное имя из сид-данных (жим в тренажере —
-  // это жим на грудь, а не на плечи)
   'Жим в тренажере (Chest Press)': ExerciseMeta('chest', ExerciseType.base),
   'Отжимания на брусьях (акцент на грудь)': ExerciseMeta('chest', ExerciseType.base),
   'Жим штанги лежа в Смите': ExerciseMeta('chest', ExerciseType.base),
   'Разведения гантелей лёжа': ExerciseMeta('chest', ExerciseType.isolation),
   'Сведение рук в тренажёре': ExerciseMeta('chest', ExerciseType.isolation),
-  // 👇 ИЗМЕНЕНО: наклонный жим гантелей — это compound (грудь + трицепс + плечи)
   'Жим гантелей лёжа на наклонной скамье': ExerciseMeta('chest', ExerciseType.base),
   'Отжимания от скамьи (обратные)': ExerciseMeta('chest', ExerciseType.isolation),
   'Сведение рук в кроссовере': ExerciseMeta('chest', ExerciseType.isolation),
   'Разведение гантелей лёжа на наклонной скамье': ExerciseMeta('chest', ExerciseType.isolation),
-  // 👇 ИЗМЕНЕНО: отжимания широкой постановкой — это pushup (compound)
   'Отжимания с широкой постановкой': ExerciseMeta('chest', ExerciseType.base),
   'Жим гантелей сидя (для верха груди)': ExerciseMeta('chest', ExerciseType.isolation),
 };
@@ -250,25 +248,30 @@ String getZoneLabel(String zoneCode) {
   return map[zoneCode] ?? zoneCode;
 }
 
-// ═══════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════
 //  СЕМЕЙСТВА УПРАЖНЕНИЙ (ДЛЯ ЗАЩИТЫ ОТ ДУБЛИКАТОВ)
-// ═══════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════
 String getExerciseFamily(String name) {
   final lower = name.toLowerCase();
 
-  // 👇 НОВОЕ: обратная планка — ДО общего правила «планка»,
-  // иначе слилась бы в семейство plank с обычной планкой и не могла
-  // бы соседствовать с ней в одном дне
   if (lower.contains('обратная планка')) return 'reverse_plank';
+
+  // 👇 НОВОЕ (дек 2025): отдельные семейства для домашних тяг резинкой —
+  // до общего правила back_row_horizontal, иначе слипнутся с
+  // «Тягой резинки к поясу» и не попадут в один день друг с другом
+  if (lower.contains('тяга резинки одной рукой')) return 'band_row_single_arm';
+  if (lower.contains('тяга резинки сверху')) return 'back_row_vertical';
+  if (lower.contains('тяга резинки в наклоне')) return 'band_row_bent_over';
+
+  // 👇 НОВОЕ (дек 2025): маятник — перекаты коленями в стороны,
+  // семейство косых; до общего правила crunch_side
+  if (lower.contains('маятник')) return 'pendulum';
 
   // Ягодицы: Мосты
   if (lower.contains('ягодичный мост') || lower.contains('хип-траст') || lower.contains('hip thrust') || lower.contains('фрог-памп')) return 'glute_bridge';
   // Ягодицы: Отведения назад
-  // 👇 «Махи ногой назад с утяжелителями» покрыты той же подстрокой —
-  // отдельная запись в семействах не нужна
   if (lower.contains('отведение ноги назад') || lower.contains('тяга ноги назад') || lower.contains('махи ногой назад')) return 'hip_extension_back';
   // Ягодицы: Отведения в сторону
-  // 👇 «Отведение ноги в сторону с утяжелителями» покрыто подстрокой
   if (lower.contains('отведение ноги в сторону') || lower.contains('отведение ноги в кроссовере') || lower.contains('разведение ног') || lower.contains('разгибание бедра') || lower.contains('махи ногой в сторону') || lower.contains('отведение ноги лежа') || lower.contains('ходьба с резинкой')) return 'hip_abduction_side';
 
   // Новые ягодичные
@@ -283,12 +286,15 @@ String getExerciseFamily(String name) {
   // сведение ног (приводящие)
   if (lower.contains('сведение ног')) return 'adduction';
   // Голень: Подъёмы на носки
-  // 👇 «Подъёмы на носки с утяжелителями» покрыты подстрокой «носки»
   if (lower.contains('носки') || lower.contains('жим носками')) return 'calf_raise';
   // Ноги: Приседания и Жим ногами
+  // 👇 НОВОЕ (дек 2025): отдельное семейство для плие — обе версии
+  // (с резинкой и без) не должны встречаться друг с другом в одном дне,
+  // но могут соседствовать с обычными приседаниями
+  if (lower.contains('плие')) return 'squat_plie';
   if (lower.contains('приседания') || lower.contains('жим ногами') || lower.contains('гакк-приседания')) return 'squat';
+
   // Ноги: Выпады
-  // 👇 «Выпады назад с утяжелителями» покрыты подстрокой «выпады»
   if (lower.contains('выпады') || lower.contains('болгарский')) return 'lunge';
   // Ноги: Румынская тяга и наклоны
   if (lower.contains('румынская тяга') || lower.contains('наклоны со штангой')) return 'hinge';
@@ -305,13 +311,7 @@ String getExerciseFamily(String name) {
   // Спина: Пулловеры
   if (lower.contains('пуловер') || lower.contains('пулловер')) return 'pullover';
 
-  // 👇 ИСПРАВЛЕНО: плечевые жимы — ПЕРЕД грудными. Раньше
-  // «жим гантелей сидя», «жим штанги стоя», «жим Арнольда» и
-  // «жим в тренажере на плечи» ловились подстроками «жим гантелей»/
-  // «жим штанги»/«жим в тренажере» и проваливались в chest-семейство
-  // bench_press — из-за этого дедупликация по семьям считала их
-  // «одним и тем же» с жимами на грудь и молча пропускала.
-  // Плечи: Жимы
+  // Плечевые жимы — ПЕРЕД грудными
   if (lower.contains('жим гантелей сидя') ||
       lower.contains('жим штанги стоя') ||
       lower.contains('жим арнольда') ||
@@ -325,9 +325,6 @@ String getExerciseFamily(String name) {
   // Грудь: Жимы
   if (lower.contains('жим штанги') || lower.contains('жим гантелей') || lower.contains('жим в тренажере') || lower.contains('жим в тренажёре')) return 'bench_press';
   // Грудь: Разведения/Сведения
-  // 👇 ИСПРАВЛЕНО: добавлено исключение по «дельт» — раньше
-  // «Разведения гантелей в наклоне (задняя дельта)» ловилось правилом
-  // chest_fly (падеж «дельта» не совпадал с исключением «заднюю дельту»)
   if (lower.contains('сведение рук') ||
       (lower.contains('бабочка') && !lower.contains('обратная бабочка')) ||
       ((lower.contains('разведения гантелей') || lower.contains('разведение гантелей')) &&
@@ -336,17 +333,12 @@ String getExerciseFamily(String name) {
   if (lower.contains('отжимания')) return 'pushup';
 
   // Плечи: Средняя дельта
-  // 👇 НОВОЕ: домашние варианты с манжетами — те же семейства,
-  // что у гантельных аналогов, чтобы не дублировались в одном дне.
-  // ВАЖНО: до общих правил «разведения гантелей в стороны» —
-  // «махи руками» не должны проваливаться дальше по цепочке
   if (lower.contains('махи руками в стороны')) return 'shoulder_side';
   if (lower.contains('махи руками перед собой')) return 'shoulder_front';
   if (lower.contains('разведения гантелей в стороны') || lower.contains('махи гантелями в стороны сидя') || lower.contains('махи в сторону на нижнем блоке')) return 'shoulder_side';
   // Плечи: Передняя дельта
   if (lower.contains('махи гантелями перед собой')) return 'shoulder_front';
   // Плечи: Задняя дельта
-  // 👇 «Разведения в наклоне с утяжелителями» покрыты подстрокой «разведения в наклоне»
   if (lower.contains('разведения в наклоне') || lower.contains('махи гантелью в наклоне') || lower.contains('обратные разведения') || lower.contains('разведения гантелей на заднюю дельту') || lower.contains('тяга резинки к лицу') || lower.contains('обратная бабочка')) return 'shoulder_rear';
   // Плечи: Тяга к подбородку
   if (lower.contains('тяга штанги к подбородку') || lower.contains('тяга гантелей к подбородку')) return 'upright_row';
@@ -366,8 +358,7 @@ String getExerciseFamily(String name) {
   // Пресс: Косые
   if (lower.contains('боковые скручивания') || lower.contains('наклоны в сторону') || lower.contains('повороты корпуса') || lower.contains('русский твист')) return 'crunch_side';
 
-  // 👇 YTW-вариант — общее семейство (ловит и «Упражнение YTW»,
-  // и «YTW-разведения с утяжелителями»)
+  // YTW-вариант
   if (lower.contains('ytw')) return 'ytw';
 
   // Если ничего не подошло — уникальное семейство (по имени)
@@ -385,7 +376,6 @@ const Set<String> _timedNames = {
   'Стульчик у стены', 'Балансировка на одной ноге',
   'Ходьба на внешней стороне стопы', 'Мячик под стопой (ролл)',
   'Сбор полотенца пальцами ног', 'Вакуум живота', 'Лодочка',
-  // 👇 НОВОЕ: обратная планка — изометрическая поза, счёт в секундах
   'Обратная планка',
 };
 
@@ -403,7 +393,7 @@ const Set<String> _optionalWeightNames = {
 
 const Set<String> _weightEquipment = {
   'barbell', 'dumbbells', 'machine', 'cable',
-  'ankle_weights', // 👈 НОВОЕ: утяжелители (манжеты) — снаряд
+  'ankle_weights',
 };
 
 int weightModeFor(Exercise e) {
@@ -415,9 +405,6 @@ int weightModeFor(Exercise e) {
     'бой с тенью',
   ];
   if (cardioWords.any(n.contains)) return 0;
-  // 👇 НОВОЕ: страховка по названию — упражнение «… с утяжелителями»
-  // требует манжеты, поле веса показываем всегда (режим 2),
-  // даже если тег ankle_weights в БД не проставлен
   if (n.contains('с утяжелител')) return 2;
   if (_optionalWeightNames.contains(e.name)) return 1;
   if (n.contains('гиперэкстензия') && !n.contains('с весом')) return 1;
@@ -427,12 +414,6 @@ int weightModeFor(Exercise e) {
 // ═════════════════════════════════════════════════════════════
 //  ЕДИНАЯ КЛАССИФИКАЦИЯ (миграция v20)
 // ═════════════════════════════════════════════════════════════
-// Источник истины — данные в базе (exType / family / weightMode),
-// их заполняет syncExercises(). Функции ниже сначала читают поле,
-// а если оно пустое (своё упражнение или база до синхронизации) —
-// работают прежние эвристики по названию.
-
-/// Кардио или нет. Эвристика, общая для syncExercises и фолбэка.
 bool isCardioExercise(Exercise e) {
   final lower = e.name.toLowerCase();
   if (lower.contains('бег') ||
@@ -458,37 +439,27 @@ bool isCardioExercise(Exercise e) {
   return e.muscleGroups.contains('cardio');
 }
 
-/// Тип упражнения: из данных, иначе — эвристика.
-/// 'base' | 'isolation' | 'cardio'
 String typeOf(Exercise e) {
   if (e.exType != null) return e.exType!;
   if (isCardioExercise(e)) return 'cardio';
   return isBaseExercise(e) ? 'base' : 'isolation';
 }
 
-/// Кардио (обёртка над данными): сначала поле exType, потом эвристика.
 bool isCardioOf(Exercise e) => typeOf(e) == 'cardio';
 
-/// Семейство: из данных (family), иначе — по названию.
 String familyOf(Exercise e) => e.family ?? getExerciseFamily(e.name);
 
-/// Режим веса: из данных (weightMode), иначе — по названию.
 int weightModeOf(Exercise e) => e.weightMode ?? weightModeFor(e);
 
-// ═══════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════
 //  ПРОТИВОПОКАЗАНИЯ (миграция v21, фолбэк v21.2)
-// ═══════════════════════════════════════════════════════════
-// Коды — ровно те, что выбирает пользователь в профиле
-// (profile_edit_screen): back, knees, shoulders, neck.
-
+// ═════════════════════════════════════════════════════════════
 const Map<String, List<String>> kContraindications = {
-  // Колени: осевая и ударная нагрузка
   'knees': [
     'Приседания со штангой', 'Приседания с гантелями',
     'Приседания сумо', 'Приседания сумо с собственным весом',
     'Гакк-приседания (Hack Squat)', 'Приседания в тренажере Смита',
     'Выпады вперёд с гантелями', 'Выпады назад с гантелями',
-    // 👇 НОВОЕ: зеркально гантельному варианту
     'Выпады назад с утяжелителями',
     'Реверанс-выпад', 'Болгарский выпад',
     'Боковые выпады с гантелями', 'Боковые выпады с собственным весом',
@@ -498,8 +469,9 @@ const Map<String, List<String>> kContraindications = {
     'Прыжки Джеки (Jumping Jacks)', 'Берпи',
     'Скалолаз (Mountain Climbers)',
     'Бег на месте с высоким подниманием колен',
+    // 👇 НОВОЕ (дек 2025): перекаты коленями при ограничении на колени не даём
+    'Маятник',
   ],
-  // Спина: осевая нагрузка и сгибание с весом.
   'back': [
     'Приседания со штангой', 'Приседания в тренажере Смита',
     'Гакк-приседания (Hack Squat)', 'Наклоны со штангой',
@@ -509,7 +481,6 @@ const Map<String, List<String>> kContraindications = {
     'Тяга Т-грифа (T-Bar Row)', 'Тяга гантели одной рукой',
     'Тяга гантели к поясу (в наклоне)', 'Гиперэкстензия с весом',
   ],
-  // Плечи: жимы над головой, тяга к подбородку, брусья.
   'shoulders': [
     'Жим гантелей сидя', 'Жим гантелей сидя (для верха груди)',
     'Жим штанги стоя', 'Жим Арнольда',
@@ -518,17 +489,11 @@ const Map<String, List<String>> kContraindications = {
     'Отжимания на брусьях (акцент на грудь)',
     'Французский жим лёжа', 'Разгибание руки из-за головы',
     'Гребной тренажер',
-    // 👇 НОВОЕ: YTW с манжетами — ротация в плечевом суставе,
-    // при ограничении «плечи» не даём (обычный «Упражнение YTW»
-    // лёжа на животе оставляем — там ротации нет)
     'YTW-разведения с утяжелителями',
   ],
-  // Шея: прямых нагружателей шеи в каталоге нет
   'neck': [],
 };
 
-/// Ограничение → зоны, которые не давать в бонусе «забытой зоны»
-/// и в challenge-экранах.
 const Map<String, List<String>> kLimitationZones = {
   'knees': ['legs', 'glutes'],
   'back': ['back', 'lower_back'],
@@ -536,7 +501,6 @@ const Map<String, List<String>> kLimitationZones = {
   'neck': [],
 };
 
-/// Обратный lookup: коды ограничений, блокирующие упражнение.
 List<String> contraindicationsFor(String exerciseName) {
   final res = <String>[];
   kContraindications.forEach((code, names) {
@@ -545,22 +509,18 @@ List<String> contraindicationsFor(String exerciseName) {
   return res;
 }
 
-/// Упражнение заблокировано ограничениями профиля?
 bool exerciseBlockedByLimitations(Exercise e, List<String> limitations) {
   if (limitations.isEmpty) return false;
   final blocked = limitations.map((l) => l.toLowerCase().trim()).toSet();
-  // 1) поле из базы (после синка здесь лежат коды: knees, back...)
   final fieldCodes =
   e.contraindications.map((c) => c.toLowerCase().trim()).toSet();
   if (fieldCodes.any(blocked.contains)) return true;
-  // 2) фолбэк в таблицу
   for (final lim in blocked) {
     if (kContraindications[lim]?.contains(e.name) ?? false) return true;
   }
   return false;
 }
 
-/// Зоны, закрытые ограничениями (для бонуса и challenge-экранов).
 List<String> zonesBlockedByLimitations(List<String> limitations) {
   final zones = <String>{};
   for (final lim in limitations) {
@@ -580,7 +540,6 @@ const Map<String, List<String>> kZoneExpand = {
   'shoulders': ['shoulders', 'traps'],
 };
 
-/// Упражнение нарушает ограничения профиля?
 bool exerciseViolatesLimitations(Exercise e, List<String> limitations) {
   if (limitations.isEmpty) return false;
   if (exerciseBlockedByLimitations(e, limitations)) return true;

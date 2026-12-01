@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // 👈 НОВОЕ: rootBundle
+import 'package:flutter/services.dart'; // 👈 rootBundle
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_strategy/url_strategy.dart';
@@ -29,7 +29,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
 
-  // 👇 НОВОЕ: прогреваем иконку сада ДО запуска UI —
+  // 👇 Прогреваем иконку сада ДО запуска UI —
   // скачивание стартует до Firebase и БД, поэтому к первому кадру
   // файл уже в памяти, и иконка не «догоняет» интерфейс в Safari.
   try {
@@ -40,18 +40,19 @@ Future<void> main() async {
     debugPrint('Предзагрузка иконки сада не удалась: $e');
   }
 
-  // ИНИЦИАЛИЗАЦИЯ FIREBASE — только на мобильных платформах,
-  // где есть сгенерированная конфигурация
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS)) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } catch (e) {
-      debugPrint('Firebase не инициализирован: $e');
-    }
+  // 👇 ИНИЦИАЛИЗАЦИЯ FIREBASE — на ВСЕХ платформах.
+  // Было: условие с !kIsWeb исключало веб, из-за чего на
+  // github.io Firebase оставался неинициализированным и любая
+  // фича с обращением к нему падала с [core/not-initialized].
+  // DefaultFirebaseOptions.currentPlatform сам выберет конфиг
+  // под текущую платформу (android / ios / web),
+  // а try/catch подстрахует платформы без конфига.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase не инициализирован: $e');
   }
 
   // 👇 ИНИЦИАЛИЗАЦИЯ УВЕДОМЛЕНИЙ
@@ -101,13 +102,20 @@ class _MyAppState extends State<MyApp> {
     final hasProfile = profiles.isNotEmpty;
 
     // 👇 СТАВИМ ЕЖЕДНЕВНОЕ НАПОМИНАНИЕ НА 18:00
-    await NotificationService.scheduleDailyReminder(
-      id: 100,
-      title: 'Твоя Фея скучает! 🌸',
-      body: 'Пора на тренировку или забери награду за сегодняшний челлендж.',
-      hour: 18,
-      minute: 0,
-    );
+    // try/catch: если планирование упадёт (например, снова капризнет
+    // система уведомлений), приложение обязано открыться, а не висеть
+    // на крутилке до бесконечности.
+    try {
+      await NotificationService.scheduleDailyReminder(
+        id: 100,
+        title: 'Твоя Фея скучает! 🌸',
+        body: 'Пора на тренировку или забери награду за сегодняшний челлендж.',
+        hour: 18,
+        minute: 0,
+      );
+    } catch (e) {
+      debugPrint('Не удалось запланировать напоминание: $e');
+    }
 
     if (!mounted) return;
     setState(() {

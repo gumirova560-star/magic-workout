@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../models/daily_challenge.dart';
 import '../../data/challenge_data.dart';
+import '../../data/exercise_images.dart';
 import '../../services/challenge_service.dart';
 import '../../services/database_helper.dart';
 
@@ -429,6 +430,7 @@ class _TimerChallengeScreenState extends State<TimerChallengeScreen> with Widget
               child: Column(
                 children: [
                   const Spacer(),
+                  ExerciseImage(taskId: widget.challenge.taskId), // 👈 картинка упражнения
                   _buildTimerCircle(),
                   const SizedBox(height: 24),
                   _buildHint(),

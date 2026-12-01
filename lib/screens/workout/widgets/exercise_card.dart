@@ -4,15 +4,25 @@ import '../../../models/workout_day.dart';
 import '../widgets/set_row.dart';
 import '../../exercise/exercise_detail_screen.dart';
 
-// 👇 ФРАЗЫ ДЛЯ СТАРЫХ УПРАЖНЕНИЙ (когда есть рекорд)
+// ФРАЗЫ ДЛЯ СТАРЫХ УПРАЖНЕНИЙ (когда есть рекорд)
 final List<String> _isolationPhrases = [
   'Можешь больше? Делай, но не переусердствуй! С верой в тебя, твоя Фея 🧚‍♀️',
   'Почувствуй жжение в мышце! С верой в тебя, твоя Фея 🧚‍♀️',
   'Главное — техника, а не вес. Сделай качественно! С верой в тебя, твоя Фея 🧚‍♀️',
-  'Не гонись за весом, гонись за ощущениями. С верой в тебя, твоя Фея 🧚‍♀️',
+  'Не гонись за весом, гонись за техникой. С верой в тебя, твоя Фея 🧚‍♀️',
   'Сожги эту мышцу! С верой в тебя, твоя Фея 🧚‍♀️',
-  'Идеальная форма — залог результата. С верой в тебя, твоя Фея 🧚‍♀️',
+  'Идеальная техника — залог результата. С верой в тебя, твоя Фея 🧚‍♀️',
 ];
+
+// НОВОЕ: фразы для разгрузочной недели — без «жжения» и рекордов,
+// тон спокойный: восстановление, а не выжимание
+final List<String> _deloadPhrases = [
+  'Неделя лёгкая — тело восстанавливается и растёт. С верой в тебя, твоя Фея 🧚‍♀️',
+  'Сегодня меньше — и это правильно. Сила рождается на отдыхе, твоя Фея 🧚‍♀️',
+  'Разгрузка — часть тренировок, а не пропуск. С верой в тебя, твоя Фея 🧚‍♀️',
+  'Меньше повторов — глубже восстановление. Твоя Фея 🧚‍♀️',
+  'Береги себя в эту неделю — впереди новый цикл. Твоя Фея 🧚‍♀️',
+ ];
 
 class ExerciseCard extends StatelessWidget {
   final WorkoutExercise item;
@@ -43,13 +53,17 @@ class ExerciseCard extends StatelessWidget {
   final int Function(Exercise) weightMode;
   final int? Function(String) parseReps;
 
-  // 👇 НОВОЕ: паттерны для дома
+  // Паттерны для дома
   final bool isHome;
   final String Function(Exercise)? patternOf;
 
-  // 👇 НОВОЕ: плашка «новое/старое» показывается раз на круг —
-  // на первом упражнении круга. Приходит от родителя.
+  // Плашка «новое/старое» показывается раз на круг
   final bool isFirstInCircle;
+
+  // НОВОЕ: разгрузочная неделя (актуально только для зала —
+  // у дома 4-я неделя тестовая). На разгрузке плашка рекорда
+  // показывает прошлое без трофея и мягкие фразы феи
+  final bool isDeloadWeek;
 
   const ExerciseCard({
     super.key,
@@ -77,13 +91,12 @@ class ExerciseCard extends StatelessWidget {
     required this.parseReps,
     this.lastWeight,
     this.lastReps,
-    // 👇 НОВОЕ
     this.isHome = false,
     this.patternOf,
-    this.isFirstInCircle = false, // 👈 НОВОЕ
+    this.isFirstInCircle = false,
+    this.isDeloadWeek = false,
   });
 
-  // 👇 НОВОЕ: лейблы паттернов для дома
   String _patternLabel(String pattern) {
     const map = {
       'push': 'ЖИМ',
@@ -97,9 +110,7 @@ class ExerciseCard extends StatelessWidget {
     return map[pattern] ?? pattern.toUpperCase();
   }
 
-  // 👇 НОВОЕ: для безвесовых (wMode == 0) убираем фразы про вес —
-  // «не гонись за весом» и «техника, а не вес» им не подходят:
-  // прогрессия идёт по повторам, поля веса нет вовсе.
+  // Для безвесовых (wMode == 0) убираем фразы про вес
   List<String> _phrasesFor(int wMode) {
     if (wMode == 0) {
       return _isolationPhrases.where((p) => !p.contains('вес')).toList();
@@ -107,10 +118,6 @@ class ExerciseCard extends StatelessWidget {
     return _isolationPhrases;
   }
 
-  // 👇 НОВОЕ: иконка упражнения. В режиме просмотра — просто картинка.
-  // В рабочем режиме — кнопка быстрой замены: тап по гантели открывает
-  // ReplaceExerciseScreen сразу, без меню и выбора причины.
-  // Маленький значок свапа в углу подсказывает, что тап здесь есть.
   Widget _buildIcon(BuildContext context) {
     final theme = Theme.of(context);
     final bool tappable = !isViewMode && onQuickReplace != null;
@@ -144,7 +151,6 @@ class ExerciseCard extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           iconBox,
-          // 👇 Значок свапа в углу — видимый жест быстрой замены
           Positioned(
             right: -3,
             bottom: -3,
@@ -192,20 +198,12 @@ class ExerciseCard extends StatelessWidget {
 
     final bool hasHistory = lastWeight != null || lastReps != null;
 
-    // 👇 НОВОЕ: плашки (баннер феи) — атрибут ТОЛЬКО первого круга.
-    // circleIndex == 0 → круг 1, circleIndex 1/2 → круги 2–3 (чисто),
-    // null → некруговой режим (тоже считаем одним кругом — показываем).
     final bool isFirstCircle = circleIndex == null || circleIndex == 0;
 
-    // 👇 НОВОЕ: плашка «Новое упражнение / Прошлый раз».
-    // ДОМ — на КАЖДОМ силовом упражнении круга 1 (не только на первом):
-    // пользователь видит статус по каждому упражнению. Круги 2–3 — чисто.
-    // ЗАЛ — как раньше: только изоляция круга 1.
     final bool showFairyBanner = isHome
         ? (!isCardio && isFirstCircle)
         : (!isThisBase && !isCardio && (circleIndex == null || circleIndex == 0));
 
-    // 👇 НОВОЕ: фразы подбираются с учётом режима веса упражнения
     final phrases = _phrasesFor(wMode);
 
     return Card(
@@ -240,7 +238,6 @@ class ExerciseCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  // 👇 Гантель теперь кнопка быстрой замены (а не просто иконка)
                   _buildIcon(context),
                   const SizedBox(width: 12),
                   Expanded(
@@ -263,13 +260,13 @@ class ExerciseCard extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: hasHistory
+                                    color: hasHistory && !isDeloadWeek
                                         ? Colors.amber.withValues(alpha: 0.08)
                                         : theme.colorScheme.primary
                                         .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: hasHistory
+                                      color: hasHistory && !isDeloadWeek
                                           ? Colors.amber.withValues(alpha: 0.3)
                                           : theme.colorScheme.primary
                                           .withValues(alpha: 0.2),
@@ -281,21 +278,30 @@ class ExerciseCard extends StatelessWidget {
                                     children: [
                                       Row(
                                         children: [
-                                          Text(hasHistory ? '🏆' : '✨',
-                                              style:
-                                              const TextStyle(fontSize: 14)),
+                                          Text(
+                                            hasHistory && !isDeloadWeek
+                                                ? '🏆'
+                                                : '✨',
+                                            style:
+                                            const TextStyle(fontSize: 14),
+                                          ),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
                                               hasHistory
+                                                  ? (isDeloadWeek
                                                   ? 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
                                                   '${lastWeight != null && lastReps != null ? " × " : ""}'
-                                                  '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""}'
+                                                  '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""} — сегодня разгрузка, сделай легче'
+                                                  : 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
+                                                  '${lastWeight != null && lastReps != null ? " × " : ""}'
+                                                  '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""}')
                                                   : 'Новое упражнение',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w800,
-                                                color: hasHistory
+                                                color: hasHistory &&
+                                                    !isDeloadWeek
                                                     ? Colors.amber[800]
                                                     : theme
                                                     .colorScheme.primary,
@@ -306,19 +312,20 @@ class ExerciseCard extends StatelessWidget {
                                       ),
                                       if (hasHistory) ...[
                                         const SizedBox(height: 6),
-                                        // 👇 ИЗМЕНЕНО: фраза из отфильтрованного
-                                        // списка phrases (без «весовых» фраз
-                                        // для безвесовых упражнений)
                                         Text(
-                                          phrases[(ex.name.hashCode
+                                          isDeloadWeek
+                                              ? _deloadPhrases[(ex.name.hashCode
+                                              .abs() +
+                                              DateTime.now().day) %
+                                              _deloadPhrases.length]
+                                              : phrases[(ex.name.hashCode
                                               .abs() +
                                               DateTime.now().day) %
                                               phrases.length],
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
-                                            color:
-                                            theme.colorScheme.primary,
+                                            color: theme.colorScheme.primary,
                                             height: 1.3,
                                           ),
                                         ),
@@ -331,11 +338,6 @@ class ExerciseCard extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    // 👇 ИЗМЕНЕНО: чипы без Flexible и эллипсиса —
-                                    // «ИЗОЛЯЦИЯ» / «БАЗА» / паттерн всегда
-                                    // влезают целиком. При нехватке места
-                                    // сокращается текст групп мышц (Expanded),
-                                    // а не чип.
                                     if (isHome && patternOf != null) ...[
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -373,7 +375,6 @@ class ExerciseCard extends StatelessWidget {
                                         ),
                                       ),
                                     ]
-                                    // ЗАЛ: старая логика (БАЗА / ИЗОЛЯЦИЯ)
                                     else if (isThisBase)
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -436,9 +437,6 @@ class ExerciseCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        // 👇 ИЗМЕНЕНО: кнопка ↔ убрана — быстрая замена
-                        // переехала на иконку гантели (_buildIcon выше).
-                        // Освободившаяся ширина отходит названию.
                         IconButton(
                           icon: Icon(Icons.info_outline_rounded,
                               color: theme.colorScheme.primary, size: 22),

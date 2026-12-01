@@ -1,3 +1,7 @@
+// 👇 ИЗМЕНЕНО: добавлены dart:convert и dart:io — нужны мини-аватару в шапке
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/fairy_mood.dart';
@@ -10,14 +14,14 @@ import '../../services/workout_generator.dart' hide DatabaseHelper;
 import '../../services/week_analyzer.dart';
 import '../../services/fairy_reaction_service.dart';
 import '../../services/fairy_stats_service.dart';
-import '../../main.dart' show preloadedImages;
+// 👇 ИЗМЕНЕНО: убраны импорты, ушедшие в HeaderActionsRow
+// (main.dart show preloadedImages, energy_badge, garden_screen, trainer_screen)
 import '../yoga/yoga_screen.dart';
-import '../trainer/trainer_screen.dart';
+import '../profiles/profiles_screen.dart'; // 👇 НОВОЕ: мини-аватар → профиль
 import 'workout_detail_screen.dart';
 import 'challenge_dice_screen.dart';
 import '../../widgets/daily_challenge_card.dart';
-import '../../widgets/energy_badge.dart';
-import '../garden/garden_screen.dart'; // 👈 Импорт Сада
+import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
 import '../../services/energy_service.dart';
 
 class WorkoutScreen extends StatefulWidget {
@@ -720,59 +724,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     if (_activeProfile == null) return _buildNoProfileState(context);
 
     return Scaffold(
+      // 👇 ИЗМЕНЕНО: аватар слева от заголовка, refresh переехал в приветствие
       appBar: AppBar(
+        // 👇 НОВОЕ: не даём AppBar рисовать автоматическую стрелку «назад»
+        automaticallyImplyLeading: false,
+        // 👇 НОВОЕ: мини-аватар слева от заголовка — переход в профиль
+        leading: _buildProfileAvatar(context),
         title: const Text('Тренировки'),
         actions: [
-          // 👇 БЕЙДЖ ЭНЕРГИИ
-          EnergyBadge(profileId: _activeProfile!.id!),
-
-          // 👇 КНОПКА САДА — иконка берётся из прегретого кэша,
-          // чтобы в Safari не появлялась с задержкой
-          IconButton(
-            tooltip: 'Сад Феи',
-            icon: Image(
-              image: preloadedImages['garden_icon'] ??
-                  const AssetImage('assets/flowers/garden_icon.png'),
-              width: 32,
-              height: 32,
-              fit: BoxFit.contain,
-            ),
-            onPressed: () async {
-              await precacheImage(const AssetImage('assets/flowers/grass_bg.png'), context);
-              if (!mounted) return;
-
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => GardenScreen(profileId: _activeProfile!.id!),
-                ),
-              ).then((_) => _loadData());
-            },
-          ),
-
-          IconButton(
-            tooltip: 'Шпаргалка от Феи',
-            icon: Image.asset(
-              FairyMood.wink.asset,
-              width: 32,
-              height: 32,
-              fit: BoxFit.contain,
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => TrainerScreen(profile: _activeProfile)),
-              );
-            },
-          ),
-
-          // 👇 «Обновить план» в шапке — только если план существует
-          if (_monthDays.isNotEmpty)
-            IconButton(
-              tooltip: 'Обновить план',
-              onPressed: _confirmRegenerate,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
+          // 👇 ИЗМЕНЕНО: только общий ряд кнопок —
+          // «Обновить план» переехала в строку приветствия
+          HeaderActionsRow(onGardenClosed: _loadData),
         ],
       ),
       body: RefreshIndicator(
@@ -950,6 +912,80 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     );
   }
 
+  // ═══ НОВОЕ: мини-аватар в шапке → экран профиля ═══
+  // Форматы avatarPath (как в profiles_screen.dart):
+  //  1) "/path/to/file.jpg" — файл на устройстве;
+  //  2) "pref:avatar_..."   — ключ в SharedPreferences, значение — base64 (веб);
+  //  3) "iVBORw0KGgo..."    — чистый base64 (легаси).
+  Widget _buildProfileAvatar(BuildContext context) {
+    final path = _activeProfile?.avatarPath;
+
+    // ВЕБ: аватар лежит в SharedPreferences — грузим асинхронно
+    if (path != null && path.startsWith('pref:')) {
+      return FutureBuilder<String?>(
+        future: SharedPreferences.getInstance()
+            .then((p) => p.getString(path.substring(5))),
+        builder: (context, snap) {
+          ImageProvider? provider;
+          if (snap.hasData && snap.data != null) {
+            try {
+              provider = MemoryImage(base64Decode(snap.data!));
+            } catch (_) {}
+          }
+          return _avatarCircle(context, provider);
+        },
+      );
+    }
+
+    // Файл / base64-легаси — прежняя синхронная логика профилей
+    ImageProvider? provider;
+    if (path != null && path.isNotEmpty) {
+      if (path.startsWith('/')) {
+        final file = File(path);
+        provider = file.existsSync() ? FileImage(file) : null;
+      } else {
+        try {
+          provider = MemoryImage(base64Decode(path));
+        } catch (_) {}
+      }
+    }
+    return _avatarCircle(context, provider);
+  }
+
+  Widget _avatarCircle(BuildContext context, ImageProvider? provider) {
+    final theme = Theme.of(context);
+    final name = _activeProfile?.name ?? '';
+
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfilesScreen()),
+        );
+        if (mounted) _loadData(); // профиль мог смениться или обновиться
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: CircleAvatar(
+          radius: 16,
+          backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
+          backgroundImage: provider,
+          child: provider == null
+              ? Text(
+            name.isNotEmpty ? name[0].toUpperCase() : '?',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary,
+            ),
+          )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  // 👇 ИЗМЕНЕНО: добавлена кнопка «Обновить план» в конец строки
   Widget _buildGreeting(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
@@ -978,6 +1014,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
               child: Row(children: [Icon(Icons.fitness_center, size: 16, color: theme.colorScheme.primary), const SizedBox(width: 6), Text('${_monthDays.length}', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary))]),
             ),
+            // 👇 НОВОЕ: «Обновить план» переехала сюда из шапки —
+            // видна только когда план существует, крутится при генерации
+            if (_monthDays.isNotEmpty)
+              IconButton(
+                tooltip: 'Обновить план',
+                onPressed: _generating ? null : _confirmRegenerate,
+                icon: _generating
+                    ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                    : const Icon(Icons.refresh_rounded),
+              ),
           ],
         ),
       ],

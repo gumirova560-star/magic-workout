@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../models/daily_challenge.dart';
 import '../../data/challenge_data.dart';
+import '../../data/exercise_images.dart';
 import '../../services/challenge_service.dart';
 import '../../services/database_helper.dart';
 
@@ -92,7 +93,6 @@ class _CircuitChallengeScreenState extends State<CircuitChallengeScreen> {
     });
 
     if (newIsCompleted) {
-      // 👇 Убрали energyAmount
       final granted = await ChallengeService.tryAwardReward(
         profileId: widget.profileId,
         challengeId: widget.challenge.id!,
@@ -297,6 +297,23 @@ class _ExerciseTimerDialogState extends State<_ExerciseTimerDialog> {
     super.dispose();
   }
 
+  // Фея, если картинка для упражнения есть; иначе — эмодзи как раньше.
+  Widget _buildVisual() {
+    final taskId = kCircuitExerciseToTaskId[widget.exercise.name];
+    final path = taskId != null ? kExerciseImages[taskId] : null;
+
+    if (path == null) {
+      return Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56));
+    }
+
+    return Image.asset(
+      path,
+      height: 120,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = widget.exercise.durationSeconds;
@@ -309,7 +326,7 @@ class _ExerciseTimerDialogState extends State<_ExerciseTimerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56)),
+            _buildVisual(), // 👈 фея вместо эмодзи (или эмодзи, если картинки нет)
             const SizedBox(height: 8),
             Text(widget.exercise.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
             const SizedBox(height: 24),

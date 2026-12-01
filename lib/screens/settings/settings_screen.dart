@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart'; // 👈 НОВОЕ:
 import '../../services/database_helper.dart';
 import '../../services/theme_service.dart';
 import '../../services/fairy_reaction_service.dart'; // 👈 НОВОЕ: сброс феи при удалении
+import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
 import '../achievements/achievements_screen.dart';
 import '../profiles/profiles_screen.dart';
 // 👇 ФИКС БАГА 5: живые счётчики из библиотек контента
@@ -160,7 +161,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Настройки')),
+      appBar: AppBar(
+        title: const Text('Настройки'),
+        // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
+        actions: const [
+          HeaderActionsRow(),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

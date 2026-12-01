@@ -5,7 +5,7 @@ import '../models/yoga_session.dart';
 import 'database_helper.dart';
 
 /// Наполняет базу данных начальными данными.
-/// Вызывается один раз — при первом запуске приложения.
+/// Первый запуск — полный сид, последующие — только синхронизация каталога.
 class DataInitializer {
   static Future<void> initialize() async {
     final db = DatabaseHelper.instance;
@@ -17,28 +17,37 @@ class DataInitializer {
 
     // ═══ Проверяем, есть ли уже данные ═══
     final isEmpty = await db.isDatabaseEmpty();
-    if (!isEmpty) {
-      print('✅ База данных уже заполнена');
+    if (isEmpty) {
+      print('⏳ Первая инициализация базы...');
+      await _seed(db);
       return;
     }
 
-    print('⏳ Первая инициализация базы...');
+    // 👇 НОВОЕ: база непуста — всё равно синхронизируем каталог упражнений.
+    // syncExercises идемпотентен: обновляет встроенные записи (isCustom = 0)
+    // по нормализованному имени и добавляет отсутствующие. Так новые
+    // упражнения из exercises_data.dart попадают в базу без бампа версии.
+    await db.syncExercises();
+    final count = await db.countExercises();
+    print('✅ Каталог упражнений синхронизирован: $count записей');
+  }
 
-    // ═══ 1. Силовые упражнения (73) ═══
+  static Future<void> _seed(DatabaseHelper db) async {
+    // ═══ 1. Силовые упражнения ═══
     final exercises = getExercisesData();
     for (final exercise in exercises) {
       await db.addExercise(exercise);
     }
     print('✅ Загружено упражнений: ${exercises.length}');
 
-    // ═══ 2. Растяжка + йога + дыхание (55) ═══
+    // ═══ 2. Растяжка + йога + дыхание ═══
     final stretches = getStretchesData();
     for (final stretch in stretches) {
       await db.addStretch(stretch);
     }
     print('✅ Загружено растяжек/йоги: ${stretches.length}');
 
-    // ═══ 3. Йога-сессии (7) + шаги ═══
+    // ═══ 3. Йога-сессии + шаги ═══
     final sessions = getYogaSessionsData();
     final stepsData = getYogaStepsData();
 
@@ -72,3 +81,4 @@ class DataInitializer {
     print('🎉 База данных готова к работе!');
   }
 }
+// ═══ КОНЕЦ ФАЙЛА data_initializer.dart ═══

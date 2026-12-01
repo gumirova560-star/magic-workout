@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/daily_challenge.dart';
 import '../../data/challenge_data.dart';
+import '../../data/exercise_images.dart';
 import '../../services/challenge_service.dart';
 import '../../services/energy_service.dart'; // 👈 ДОБАВЛЕНО ДЛЯ БОНУСА
 
@@ -95,7 +96,7 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
     }
   }
 
-  // 👇 НОВЫЙ МЕТОД: Диалоговое окно ручного ввода
+  // 👇 Диалоговое окно ручного ввода
   Future<void> _showManualInputDialog() async {
     final controller = TextEditingController();
     final result = await showDialog<int>(
@@ -143,7 +144,7 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
     _startPauseTicker();
   }
 
-  // 👇 ИЗМЕНЕНО: Теперь считает перевыполнение и дает бонус
+  // 👇 Считает перевыполнение и дает бонус
   Future<void> _awardFlower() async {
     final int overshoot = _currentProgress - _targetValue;
     int bonusEnergy = 0;
@@ -172,7 +173,7 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
     _showCompletionDialog(granted, bonusEnergy: bonusEnergy, overshoot: overshoot);
   }
 
-  // 👇 ИЗМЕНЕНО: Показывает бонус в диалоговом окне
+  // 👇 Показывает бонус в диалоговом окне
   void _showCompletionDialog(bool granted, {int bonusEnergy = 0, int overshoot = 0}) {
     String message = 'Ты отлично справился!\n\n🌸 В твоем Саду Феи расцвел новый цветок!\n⚡️ Начислено +15 энергии!';
 
@@ -222,6 +223,7 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
         padding: const EdgeInsets.all(24.0),
         child: Column(
           children: [
+            ExerciseImage(taskId: widget.challenge.taskId), // 👈 картинка упражнения
             Text('$_currentProgress / $_targetValue ${config.unit}',
                 style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
@@ -266,7 +268,7 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              // 👇 НОВАЯ КНОПКА РУЧНОГО ВВОДА
+              // 👇 Кнопка ручного ввода
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -317,4 +319,3 @@ class _CumulativeChallengeScreenState extends State<CumulativeChallengeScreen> {
     );
   }
 }
-// ═══ КОНЕЦ ФАЙЛА CumulativeChallengeScreen ═══

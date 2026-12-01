@@ -529,7 +529,7 @@ List<Exercise> getExercisesPart1() {
     Exercise(
       name: 'Болгарский выпад',
       muscleGroups: ['quads', 'glutes'],
-      equipment: ['dumbbells', 'bench'], // 👇 ИСПРАВЛЕНО: добавлен bench (задняя стопа на скамье)
+      equipment: ['dumbbells', 'bench'],
       difficulty: 'intermediate',
       description: 'Выпад с ногой на опоре — мощная база на ноги.',
       technique: '1. Задняя стопа на скамье\n2. Гантели в руках\n3. Опуститесь\n4. Вернитесь',
@@ -602,6 +602,66 @@ List<Exercise> getExercisesPart1() {
       tips: '• 10-12 повторений на ногу\n• Смотрите в пол',
       imagePath: 'assets/exercises/single_leg_rdl_db.jpg',
     ),
+
+    // 👇👇👇 НОВЫЕ УПРАЖНЕНИЯ (ДОМАШНИЕ ПРИСЕДАНИЯ) 👇👇👇
+    // Расширяют squat-пул для дома: раньше после первого силового дня
+    // оставалась одна позиция и генератор брал её повторно.
+    Exercise(
+      name: 'Приседания с резинкой над коленями',
+      muscleGroups: ['quads', 'glutes', 'adductors'],
+      equipment: ['resistance_band'],
+      difficulty: 'beginner',
+      description: 'Приседания с сопротивлением резинки — сильнее включаются ягодицы и приводящие.',
+      technique: '1. Резинка над коленями, стопы на ширине плеч\n2. Разводите колени, натягивая резинку\n3. Присядьте до параллели бедра с полом\n4. Встаньте, не сводя колени',
+      mistakes: '❌ Сведение коленей внутрь\n❌ Отрыв пяток от пола\n❌ Круглая спина',
+      tips: '• 15–20 повторений\n• Колени постоянно держите натянутыми в стороны\n• Вниз — 2 секунды, вверх — 1',
+      imagePath: 'assets/exercises/squat_band_knees.jpg',
+    ),
+    Exercise(
+      name: 'Приседания плие',
+      muscleGroups: ['quads', 'glutes', 'adductors'],
+      equipment: ['bodyweight'],
+      difficulty: 'beginner',
+      description: 'Приседания с очень широкой постановкой — акцент на внутреннюю поверхность бедра и ягодицы.',
+      technique: '1. Ноги широко, носки развернуты в стороны под 45°\n2. Приседайте вниз, колени идут по линии носков\n3. Держите спину вертикально, таз под себя\n4. Вернитесь в исходное',
+      mistakes: '❌ Колени заваливаются внутрь\n❌ Наклон корпуса вперёд\n❌ Отрыв пяток',
+      tips: '• 15–20 повторений\n• В нижней точке задержка 1–2 секунды\n• Вес тела на пятках',
+      imagePath: 'assets/exercises/plie_squat.jpg',
+    ),
+    Exercise(
+      name: 'Приседания плие с резинкой',
+      muscleGroups: ['quads', 'glutes', 'adductors'],
+      equipment: ['resistance_band'],
+      difficulty: 'intermediate',
+      description: 'Плие с резинкой под стопами — добавляет сопротивление по всей амплитуде.',
+      technique: '1. Встаньте стопами на резинку, концы в руках\n2. Ноги широко, носки в стороны\n3. Присядьте, натягивая резинку\n4. Встаньте, сохраняя натяжение',
+      mistakes: '❌ Сведение коленей\n❌ Округление спины\n❌ Локти мешают коленям',
+      tips: '• 12–15 повторений\n• Держите резинку натянутой и в верхней точке\n• Колени по линии носков',
+      imagePath: 'assets/exercises/plie_squat_band.jpg',
+    ),
+    Exercise(
+      name: 'Приседания с паузой',
+      muscleGroups: ['quads', 'glutes'],
+      equipment: ['bodyweight'],
+      difficulty: 'intermediate',
+      description: 'Приседания с задержкой в нижней точке — больше времени под нагрузкой без инвентаря.',
+      technique: '1. Стопы на ширине плеч, носки слегка в стороны\n2. Присядьте до параллели\n3. Задержитесь в нижней точке 2–3 секунды\n4. Встаньте плавно, не выпрыгивая',
+      mistakes: '❌ Суетливая задержка (меньше 2 секунд)\n❌ Прогиб в пояснице\n❌ Колени внутрь',
+      tips: '• 12–15 повторений\n• Держите пресс напряжённым всю паузу\n• Вдох вниз, выдох вверх',
+      imagePath: 'assets/exercises/pause_squat.jpg',
+    ),
+    Exercise(
+      name: 'Приседания на стул',
+      muscleGroups: ['quads', 'glutes'],
+      equipment: ['bodyweight'],
+      difficulty: 'beginner',
+      description: 'Приседания до касания стула — лёгкий контролируемый вариант для глубины и техники.',
+      technique: '1. Встаньте спиной к стулу на расстоянии полушага\n2. Приседайте, слегка отводя таз назад\n3. Лёгким касанием коснитесь стула — не садитесь\n4. Встаньте без рывка',
+      mistakes: '❌ Падение на стул всем весом\n❌ Колени внутрь\n❌ Отрыв пяток',
+      tips: '• 15–20 повторений\n• Касание — контроль, не отдых\n• По мере роста силы стул можно отодвигать',
+      imagePath: 'assets/exercises/chair_squat.jpg',
+    ),
+    // 👆 КОНЕЦ НОВЫХ УПРАЖНЕНИЙ
 
     // ═══════════════════════════════════════════════════════════
     //  СТОПЫ И ГОЛЕНОСТОП
@@ -851,7 +911,9 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Подъём ног в висе',
       muscleGroups: ['abs'],
-      equipment: ['bodyweight'],
+      // 👇 ИЗМЕНЕНО: был 'bodyweight' — нужен турник/брусья, иначе
+      // упражнение попадало в планы домашних профилей без турника
+      equipment: ['pull_up_bar'],
       difficulty: 'intermediate',
       description: 'Упражнение на нижнюю часть пресса с прямыми ногами.',
       technique: '1. Повисните на турнике, хват на ширине плеч\n'
@@ -870,7 +932,8 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Подъём ног в висе на турнике (согнутые)',
       muscleGroups: ['abs'],
-      equipment: ['bodyweight'],
+      // 👇 ИЗМЕНЕНО: был 'bodyweight' — нужен турник/брусья
+      equipment: ['pull_up_bar'],
       difficulty: 'intermediate',
       description: 'Акцент на нижнюю часть пресса.',
       technique: '1. Повисните на турнике\n2. Поднимите согнутые ноги\n3. Медленно опустите',
@@ -903,7 +966,10 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Обратные скручивания с мячом',
       muscleGroups: ['abs'],
-      equipment: ['bodyweight'],
+      // 👇 ИЗМЕНЕНО: был 'bodyweight' — упражнение проходило фильтр
+      // при любом инвентаре. 'ball' — точный ключ чипа «Мяч / фитбол»
+      // из profile_edit_screen.dart
+      equipment: ['ball'],
       difficulty: 'intermediate',
       description: 'Упражнение на нижний пресс с мячом.',
       technique: '1. Мяч между коленями\n2. Подтяните колени\n3. Оторвите таз',
@@ -954,6 +1020,27 @@ List<Exercise> getExercisesPart2() {
       mistakes: '❌ Задержка дыхания\n❌ Короткая задержка',
       tips: '• 10 повторений\n• Натощак',
       imagePath: 'assets/exercises/stomach_vacuum.jpg',
+    ),
+
+    // 👇 НОВОЕ (дек 2025): маятник — косые + пресс, без инвентаря
+    Exercise(
+      name: 'Маятник',
+      muscleGroups: ['abs', 'obliques'],
+      equipment: ['bodyweight'],
+      difficulty: 'beginner',
+      description: 'Перекаты ногами в стороны с отрывом таза — прорабатывает косые мышцы и низ пресса.',
+      technique: '1. Лягте на спину, руки в стороны или под поясницу\n'
+          '2. Поднимите ноги вертикально и согните колени под 90°\n'
+          '3. Опускайте колени в сторону, отрывая таз от пола\n'
+          '4. Верните ноги в центр, не касаясь пола стопами\n'
+          '5. Повторите в другую сторону',
+      mistakes: '❌ Отрыв плеч от пола\n'
+          '❌ Раскачивание по инерции без контроля\n'
+          '❌ Прямые ноги (перегрузка поясницы)',
+      tips: '• 10–12 опусканий на сторону\n'
+          '• Двигайтесь медленно, контролируйте поясницу\n'
+          '• Не ставьте стопы на пол между сторонами',
+      imagePath: 'assets/exercises/pendulum.jpg',
     ),
 
     // ═══════════════════════════════════════════════════════════
@@ -1061,7 +1148,7 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Подъем на бицепс на скамье Скотта',
       muscleGroups: ['biceps'],
-      equipment: ['barbell', 'bench'], // 👇 ИСПРАВЛЕНО: добавлен bench (опора на скамью)
+      equipment: ['barbell', 'bench'],
       difficulty: 'intermediate',
       description: 'Изоляция бицепса на скамье.',
       technique: '1. Обопритесь на скамью\n2. Согните руки\n3. Опустите',
@@ -1083,7 +1170,7 @@ List<Exercise> getExercisesPart2() {
     Exercise(
       name: 'Отжимания от скамьи (трицепс)',
       muscleGroups: ['triceps'],
-      equipment: ['bench'], // 👇 ИСПРАВЛЕНО: было ['bodyweight'] — для дома нужна опора
+      equipment: ['bench'],
       difficulty: 'beginner',
       description: 'Отжимания для трицепса.',
       technique: '1. Обопритесь на скамью\n2. Согните руки\n3. Разогните',
@@ -1148,7 +1235,10 @@ List<Exercise> getExercisesPart3() {
     Exercise(
       name: 'Подтягивания',
       muscleGroups: ['lats', 'back'],
-      equipment: ['bodyweight'],
+      // 👇 ИЗМЕНЕНО: был 'bodyweight' — нужен турник/брусья. Для новичка
+      // и так блокировано по уровню, но intermediate/advanced домашние
+      // профили без турника получали подтягивания в план
+      equipment: ['pull_up_bar'],
       difficulty: 'advanced',
       description: 'Лучшее упражнение для широчайших.',
       technique: '1. Возьмитесь за турник\n2. Подтянитесь\n3. Опуститесь',
@@ -1342,6 +1432,64 @@ List<Exercise> getExercisesPart3() {
       imagePath: 'assets/exercises/band_row.jpg',
     ),
 
+    // 👇 НОВОЕ (дек 2025): тяги резинки — расширяют pull-пул для дома.
+    // Раньше при профиле «дом» проходила только «Тяга резинки к поясу»,
+    // поэтому второй день брал её повторно.
+    Exercise(
+      name: 'Тяга резинки одной рукой',
+      muscleGroups: ['lats', 'back', 'biceps'],
+      equipment: ['resistance_band'],
+      difficulty: 'beginner',
+      description: 'Односторонняя тяга с резинкой — помогает выровнять левую и правую сторону спины.',
+      technique: '1. Закрепите резинку на уровне пояса\n'
+          '2. Возьмите её одной рукой, корпус слегка наклонён вперёд\n'
+          '3. Тяните локоть назад к корпусу, сводя лопатку\n'
+          '4. Медленно верните руку, не расслабляя плечо',
+      mistakes: '❌ Скручивание корпуса в сторону тяги\n'
+          '❌ Рывок спиной\n'
+          '❌ Подъём плеча к уху',
+      tips: '• 12–15 повторений на руку\n'
+          '• Лопатка движется назад, локоть вдоль тела\n'
+          '• На опускании держите натяжение',
+      imagePath: 'assets/exercises/band_row_single_arm.jpg',
+    ),
+    Exercise(
+      name: 'Тяга резинки сверху',
+      muscleGroups: ['lats', 'back', 'biceps'],
+      equipment: ['resistance_band'],
+      difficulty: 'beginner',
+      description: 'Вертикальная тяга с резинкой — домашний аналог тяги верхнего блока.',
+      technique: '1. Закрепите резинку выше головы (дверной якорь, крюк, перекладина)\n'
+          '2. Возьмите концы руками, сядьте или встаньте на колени\n'
+          '3. Тяните локти вниз и назад к корпусу\n'
+          '4. Медленно верните руки вверх, сохраняя натяжение',
+      mistakes: '❌ Тяга за счёт наклона корпуса назад\n'
+          '❌ Локти уходят в стороны\n'
+          '❌ Раскачивание',
+      tips: '• 12–15 повторений\n'
+          '• Грудь вперёд, лопатки сводятся вниз\n'
+          '• Проверьте, что точка крепления надёжна',
+      imagePath: 'assets/exercises/band_lat_pulldown.jpg',
+    ),
+    Exercise(
+      name: 'Тяга резинки в наклоне',
+      muscleGroups: ['lats', 'back', 'biceps'],
+      equipment: ['resistance_band'],
+      difficulty: 'intermediate',
+      description: 'Горизонтальная тяга обеими руками в наклоне — база для толщины спины дома.',
+      technique: '1. Встаньте стопами на резинку, концы в руках\n'
+          '2. Наклонитесь вперёд, спина прямая, колени чуть согнуты\n'
+          '3. Тяните концы резинки к поясу, локти назад\n'
+          '4. Сведите лопатки и медленно опустите руки',
+      mistakes: '❌ Округление спины в наклоне\n'
+          '❌ Подъём корпуса во время тяги\n'
+          '❌ Рывки и инерция',
+      tips: '• 12–15 повторений\n'
+          '• Корпус держите под углом ~45°\n'
+          '• Дышите: выдох на тяге, вдох на опускании',
+      imagePath: 'assets/exercises/band_bent_over_row.jpg',
+    ),
+
     // ═══════════════════════════════════════════════════════════
     //  ГРУДЬ
     // ═══════════════════════════════════════════════════════════
@@ -1414,7 +1562,7 @@ List<Exercise> getExercisesPart3() {
     Exercise(
       name: 'Отжимания от скамьи (обратные)',
       muscleGroups: ['chest', 'triceps'],
-      equipment: ['bench'], // 👇 ИСПРАВЛЕНО: было ['bodyweight'] — для дома нужна опора
+      equipment: ['bench'],
       difficulty: 'beginner',
       description: 'Упражнение с собственным весом.',
       technique: '1. Обопритесь на скамью\n2. Опуститесь\n3. Вернитесь',
@@ -1493,7 +1641,8 @@ List<Exercise> getExercisesPart3() {
     Exercise(
       name: 'Отжимания на брусьях (акцент на грудь)',
       muscleGroups: ['chest', 'triceps'],
-      equipment: ['bodyweight'],
+      // 👇 ИЗМЕНЕНО: было 'bodyweight' — брусья это турник/брусья чип
+      equipment: ['pull_up_bar'],
       difficulty: 'intermediate',
       description: 'Базовое упражнение для низа груди.',
       technique: '1. Обопритесь на брусья\n2. Наклоните корпус вперед\n3. Опуститесь до прямого угла в локтях',
@@ -1972,7 +2121,7 @@ List<Exercise> getExercisesPart5() {
       equipment: ['resistance_band'],
       difficulty: 'beginner',
       description: 'Укрепляет ротаторную манжету.',
-      technique: '1. Резинка на уровне локтя\n2. Отведите предплечье наружu\n3. Вернитесь',
+      technique: '1. Резинка на уровне локтя\n2. Отведите предплечье наружу\n3. Вернитесь',
       mistakes: '❌ Отрыв локтя\n❌ Большая амплитуда',
       tips: '• 15 повторений на руку',
       imagePath: 'assets/exercises/external_rotation.jpg',
@@ -1999,10 +2148,6 @@ List<Exercise> getExercisesPart5() {
       tips: '• 10 повторений каждой буквы',
       imagePath: 'assets/exercises/ytw.jpg',
     ),
-
-    // 👇 v21.2: секция КОР удалена — Dead Bug, Bird Dog и Вакуум живота
-    // уже объявлены в части 2 (пресс). Дубликаты провоцировали
-    // двойные записи в базе и «Bird Dog» в зоне glutes.
   ];
 }
 // ═══ КОНЕЦ ЧАСТИ 5 ═══

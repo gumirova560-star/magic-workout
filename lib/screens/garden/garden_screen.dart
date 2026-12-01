@@ -34,7 +34,10 @@ class _GardenScreenState extends State<GardenScreen> {
 
   bool _isCapturing = false;
 
-  // 👇 НОВОЕ: флаг однократного центрирования камеры
+  // 👇 НОВОЕ: размеры вьюпорта и защита от гонки клампинга
+  double _viewportW = 0;
+  double _viewportH = 0;
+  bool _clamping = false;
   bool _cameraInitialized = false;
 
   // Размер клетки (логических пикселей)
@@ -48,17 +51,62 @@ class _GardenScreenState extends State<GardenScreen> {
   // 0.10 — отчётливая подсказка.
   static const double _gridLineAlpha = 0.08;
 
+  // Цвет фона под садом (страховка от белых полей на 1 кадр)
+  static const Color _backdropColor = Color(0xFF5A9E45);
+
   @override
   void initState() {
     super.initState();
     _transformationController = TransformationController();
+    // 👇 НОВОЕ: свой клампинг — InteractiveViewer с constrained: false
+    // не клампит значения, выставленные программно, поэтому границу
+    // держим вручную. Работает и для жестов, и для любого кода.
+    _transformationController.addListener(_clampTransformation);
     _loadGarden();
   }
 
   @override
   void dispose() {
+    _transformationController.removeListener(_clampTransformation);
     _transformationController.dispose();
     super.dispose();
+  }
+
+  // 👇 НОВОЕ: главный механизм против белых полей.
+  // scale не даёт выйти за [minScale, maxScale],
+  // tx/ty не дают показать край сада (или центр — если сад меньше экрана).
+  void _clampTransformation() {
+    if (_clamping || _viewportW <= 0 || _viewportH <= 0) return;
+    _clamping = true;
+    try {
+      const double gardenW = totalCols * cellSize;
+      const double gardenH = totalRows * cellSize;
+
+      final value = _transformationController.value;
+      final double scale = value.getMaxScaleOnAxis();
+      final double minScale = max(_viewportW / gardenW, _viewportH / gardenH);
+      final double maxScale = max(4.0, minScale);
+      final double s = scale.clamp(minScale, maxScale);
+
+      final double w = gardenW * s;
+      final double h = gardenH * s;
+      double tx = value.storage[12];
+      double ty = value.storage[13];
+
+      // По оси, где сад уже экрана — держим по центру (cover);
+      // где больше — не даём показать край сада.
+      tx = w >= _viewportW ? tx.clamp(_viewportW - w, 0.0) : (_viewportW - w) / 2;
+      ty = h >= _viewportH ? ty.clamp(_viewportH - h, 0.0) : (_viewportH - h) / 2;
+
+      final clamped = Matrix4.identity()
+        ..translate(tx, ty)
+        ..scale(s);
+      if (clamped != value) {
+        _transformationController.value = clamped;
+      }
+    } finally {
+      _clamping = false;
+    }
   }
 
   Future<void> _loadGarden() async {
@@ -164,7 +212,6 @@ class _GardenScreenState extends State<GardenScreen> {
       );
 
       canvas.save();
-      // 👇 было `RRect rrect` — спелл-чекер ругался на слово 'rrect'
       RRect roundedFrame =
       RRect.fromRectAndRadius(dstRect, const Radius.circular(40));
       canvas.clipRRect(roundedFrame);
@@ -294,7 +341,9 @@ class _GardenScreenState extends State<GardenScreen> {
       final isMale = FairyReactionService().profileGender == 'male';
       await Share.shareXFiles(
         [xFile],
-        text: isMale ? 'Смотри, какой сад я вырастил! 🌿✨' : 'Смотри, какой сад я вырастила! 🌸✨',
+        text: isMale
+            ? 'Смотри, какой сад я вырастил! 🌿✨'
+            : 'Смотри, какой сад я вырастила! 🌸✨',
       );
     } catch (e) {
       if (mounted) {
@@ -360,7 +409,8 @@ class _GardenScreenState extends State<GardenScreen> {
                   ));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B894)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00B894)),
               child: Text('Оживить за ${GardenService.reviveCost} ⚡️'),
             ),
           ],
@@ -370,18 +420,18 @@ class _GardenScreenState extends State<GardenScreen> {
     }
 
     final String title = _itemTitle(type);
-    final int refund = GardenService.refundFor(type); // цена из единого справочника
+    final int refund = GardenService.refundFor(type); // цена из справочника
 
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
-        // 👇 Тема от контекста листа: фон и текст подстраиваются
+        // Тема от контекста листа: фон и текст подстраиваются
         // под тёмную/светлую тему автоматически
         final sheetTheme = Theme.of(ctx);
         return Material(
-          color: sheetTheme.colorScheme.surface, // 👈 было Colors.white
+          color: sheetTheme.colorScheme.surface,
           borderRadius:
           const BorderRadius.vertical(top: Radius.circular(24)),
           child: Padding(
@@ -396,7 +446,6 @@ class _GardenScreenState extends State<GardenScreen> {
                 Text(
                   'Зажми этот предмет пальцем и перетащи на свободную клетку, чтобы переместить его.',
                   textAlign: TextAlign.center,
-                  // 👇 было Colors.grey — пропадал на тёмной теме
                   style: TextStyle(
                       fontSize: 14,
                       color: sheetTheme.colorScheme.onSurface
@@ -435,7 +484,9 @@ class _GardenScreenState extends State<GardenScreen> {
                   onTap: () async {
                     Navigator.pop(ctx);
                     setState(() => _gardenMap.remove(index));
-                    await GardenService.removeItem(widget.profileId, index, refund, type: type);
+                    await GardenService.removeItem(
+                        widget.profileId, index, refund,
+                        type: type);
                     if (!mounted) return; // страховка после await
                     _loadGarden();
                   },
@@ -474,21 +525,21 @@ class _GardenScreenState extends State<GardenScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        // 👇 Тема от контекста листа: фон листа теперь подстраивается
-        // под тёмную/светлую тему (было зашито Colors.white — на тёмной
-        // теме светлый текст становился невидимым)
+        // Тема от контекста листа: фон листа подстраивается
+        // под тёмную/светлую тему
         final sheetTheme = Theme.of(ctx);
         return Container(
           constraints: BoxConstraints(
               maxHeight: MediaQuery.of(ctx).size.height * 0.8),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: sheetTheme.colorScheme.surface, // 👈 фон из темы
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            color: sheetTheme.colorScheme.surface,
+            borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.all(20),
           child: Material(
-            color: sheetTheme.colorScheme.surface, // 👈 было Colors.white
+            color: sheetTheme.colorScheme.surface,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,7 +552,7 @@ class _GardenScreenState extends State<GardenScreen> {
                             color: Colors.grey.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 16),
-                // 👇 Заголовок отцентрирован
+                // Заголовок отцентрирован
                 Center(
                     child: Text(
                         'Создай свой сад (Баланс: $_energyBalance ⚡️)',
@@ -565,7 +616,7 @@ class _GardenScreenState extends State<GardenScreen> {
       subtitle: Text('$price ⚡️'),
       onTap: () async {
         Navigator.pop(ctx);
-        // 👇 Сервис возвращает String?: null — успех, иначе причина отказа
+        // Сервис возвращает String?: null — успех, иначе причина отказа
         String? error;
         if (type == 'normal') {
           error = await GardenService.buyFlowerAtSlot(
@@ -798,7 +849,7 @@ class _GardenScreenState extends State<GardenScreen> {
           return GestureDetector(
             onTap: () => _onCellTap(index),
             child: Stack(
-              clipBehavior: Clip.none, // 👈 разрешаем объектам выступать за клетку
+              clipBehavior: Clip.none, // разрешаем объектам выступать за клетку
               children: [
                 Center(child: imageWidget),
                 if (isHovering)
@@ -868,8 +919,10 @@ class _GardenScreenState extends State<GardenScreen> {
           )
         ],
       ),
-      body: RepaintBoundary(
-        key: _gardenKey,
+      // 👇 НОВОЕ: фон body в цвет травы — даже если клампинг опоздает
+      // на один кадр, белых полей не будет видно
+      body: Container(
+        color: _backdropColor,
         child: Column(
           children: [
             // Текст остается статичным сверху, чтобы не улетал при прокрутке
@@ -897,14 +950,16 @@ class _GardenScreenState extends State<GardenScreen> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, viewport) {
+                  _viewportW = viewport.maxWidth;
+                  _viewportH = viewport.maxHeight;
+
                   const double gardenW = totalCols * cellSize; // 500
                   const double gardenH = totalRows * cellSize; // 1000
 
-                  // 👇 Минимальный зум: сад ровно закрывает видимую область.
-                  // Отдалить сильнее (до появления белых полей) нельзя.
+                  // Минимальный зум: сад ровно закрывает видимую область (cover)
                   final double minScale = max(
-                    viewport.maxWidth / gardenW,
-                    viewport.maxHeight / gardenH,
+                    _viewportW / gardenW,
+                    _viewportH / gardenH,
                   );
                   final double maxScale = max(4.0, minScale);
 
@@ -913,10 +968,11 @@ class _GardenScreenState extends State<GardenScreen> {
                     _cameraInitialized = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!mounted) return;
-                      final dx = (viewport.maxWidth - gardenW * minScale) / 2;
-                      final dy = (viewport.maxHeight - gardenH * minScale) / 2;
                       _transformationController.value = Matrix4.identity()
-                        ..translate(dx, dy)
+                        ..translate(
+                          (_viewportW - gardenW * minScale) / 2,
+                          (_viewportH - gardenH * minScale) / 2,
+                        )
                         ..scale(minScale);
                     });
                   }
@@ -924,9 +980,11 @@ class _GardenScreenState extends State<GardenScreen> {
                   return InteractiveViewer(
                     transformationController: _transformationController,
                     constrained: false,
-                    minScale: minScale, // 👈 отдалить сильнее нельзя
+                    minScale: minScale,
                     maxScale: maxScale,
-                    boundaryMargin: EdgeInsets.zero, // 👈 пан не выпустит за края
+                    // Границы держит наш слушатель _clampTransformation,
+                    // поэтому InteractiveViewer'у разрешаем всё
+                    boundaryMargin: EdgeInsets.all(double.infinity),
                     clipBehavior: Clip.hardEdge,
                     child: SizedBox(
                       width: gardenW,

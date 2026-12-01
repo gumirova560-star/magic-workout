@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/exercise.dart';
 import '../../services/database_helper.dart';
+import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
 import '../exercise/exercise_detail_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -71,6 +72,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Каталог упражнений'),
+        // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
+        actions: const [
+          HeaderActionsRow(),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -373,3 +378,4 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return map[code] ?? code;
   }
 }
+// ═══ КОНЕЦ ФАЙЛА catalog_screen.dart ═══

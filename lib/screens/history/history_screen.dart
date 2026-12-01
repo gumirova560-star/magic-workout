@@ -7,6 +7,7 @@ import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
 import '../../services/database_helper.dart';
 import '../../services/fairy_reaction_service.dart';
+import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
 import 'history_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -114,6 +115,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       appBar: AppBar(
         title: const Text('История'),
         actions: [
+          // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
+          const HeaderActionsRow(),
+
+          // 👇 Свои кнопки экрана — экспорт и очистка истории
           IconButton(icon: const Icon(Icons.share_rounded), onPressed: _allHistory.isEmpty ? null : _exportToExcel),
           IconButton(icon: const Icon(Icons.delete_outline_rounded), onPressed: _allHistory.isEmpty ? null : _clearHistory),
         ],
@@ -138,14 +143,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: _groupedHistory.isEmpty
                   ? _buildEmptyState(context)
                   : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _groupedHistory.keys.length,
-                      itemBuilder: (context, index) {
-                        final cycleKey = _groupedHistory.keys.elementAt(index);
-                        final weeks = _groupedHistory[cycleKey]!;
-                        return _buildCycleGroup(context, cycleKey, weeks);
-                      },
-                    ),
+                padding: const EdgeInsets.all(16),
+                itemCount: _groupedHistory.keys.length,
+                itemBuilder: (context, index) {
+                  final cycleKey = _groupedHistory.keys.elementAt(index);
+                  final weeks = _groupedHistory[cycleKey]!;
+                  return _buildCycleGroup(context, cycleKey, weeks);
+                },
+              ),
             ),
           ),
         ],
@@ -347,3 +352,4 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 }
+// ═══ КОНЕЦ ФАЙЛА history_screen.dart ═══

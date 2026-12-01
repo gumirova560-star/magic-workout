@@ -124,20 +124,30 @@ class WorkoutGenerator {
                 final Map<int, int> lastRepsByExercise = {};
                 if (smart) {
                         try {
+                                // 👇 ИЗМЕНЕНО: 1) убран жёсткий фильтр по весу — на доме веса нет,
+                                // и lastRepsByExercise всегда был пуст, из-за чего не работали
+                                // ни базовая линия цикла, ни защита повторов.
+                                // 2) снимок ограничен предыдущим циклом: база нового цикла
+                                // считается от свежего рекорда, а не от вековой давности.
+                                final cycleFilter = maxCycle > 0 ? 'AND wd.cycleNumber = ?' : '';
+                                final args = <Object?>[
+                                        profile.id,
+                                        if (maxCycle > 0) maxCycle,
+                                ];
                                 final weightRows = await db.rawQuery('''
           SELECT COALESCE(we.replacedByItemId, we.itemId) AS exerciseId,
                  MAX(ws.weight) AS maxWeight,
-                 MAX(ws.reps)   AS maxReps
+                 MAX(ws.reps) AS maxReps
           FROM workout_sets ws
           JOIN workout_exercises we ON we.id = ws.workoutExerciseId
-          JOIN workout_days wd      ON wd.id = we.workoutDayId
+          JOIN workout_days wd ON wd.id = we.workoutDayId
           WHERE wd.profileId = ?
+            $cycleFilter
             AND ws.completed = 1
-            AND ws.weight IS NOT NULL
-            AND ws.weight > 0
             AND we.itemType = 'exercise'
+            AND (ws.weight IS NULL OR ws.weight > 0)
           GROUP BY COALESCE(we.replacedByItemId, we.itemId)
-        ''', [profile.id]);
+        ''', args);
                                 for (final row in weightRows) {
                                         final exId = row['exerciseId'];
                                         if (exId is! int) continue;
@@ -159,6 +169,15 @@ class WorkoutGenerator {
                                 }
                         } catch (_) {}
                 }
+
+                // 👇 НОВОЕ: базовая линия цикла. Новый цикл стартует от рекорда
+                // прошлого цикла минус 2, но не ниже дефолтного старта волны.
+                // Сделала 20 на тестовой неделе — следующий цикл с 18.
+                final int maxLastReps = lastRepsByExercise.isEmpty
+                    ? 0
+                    : lastRepsByExercise.values.reduce(max);
+                final int interBase = max(15, maxLastReps - 2);
+                final int advBase = max(18, maxLastReps - 2);
 
                 double? weightFor(int? exId) {
                         if (exId == null) return null;
@@ -203,40 +222,40 @@ class WorkoutGenerator {
 
                 final focusGroups = _getFocusGroups(profile);
                 final bool isHome = profile.equipment == 'home';
-                // Минимум повторов для дома + продвинутый (см. _enforceMinReps)
-                final bool enforceMinRepsHome =
-                    isHome && profile.level == 'advanced';
-                // Прогрессия повторов для дома + продвинутый.
-                // Растёт 20 → 22 → 25, на 4-й неделе разгрузка обратно к 20.
-                final Map<int, String> advancedHomeReps = {
-                        1: '20',
-                        2: '22',
-                        3: '25',
-                        4: '20',
-                };
-                // Прогрессия таймед (планки, стульчик и т. п.) для дома +
-                // продвинутый: 120 → 140 → 160 сек, на 4-й неделе разгрузка к 120.
+                // Своя волна для дома + продвинутый (базовая линия и карты ниже)
+                final bool enforceMinRepsHome = isHome && profile.level == 'advanced';
+
+                // 👇 ИЗМЕНЕНО: разгрузки для дома НЕТ — 4-я неделя тестовая (пик):
+                // рекорд, поставленный на ней, становится базой следующего цикла.
+                // Таймед для дома + продвинутый: 120 → 140 → 160 → пик 180.
                 final Map<int, int> advancedHomeTimedSeconds = {
                         1: 120,
                         2: 140,
                         3: 160,
-                        4: 120,
+                        4: 180,
                 };
 
-                // 👇 ДОМ: волны повторений по уровням (базовые).
-                // Новичок: 10-12 → 12-15 → 15 → 10 (разгрузка).
-                // Средний: 15 → 18 → 20 → 15.
+                // 👇 ДОМ: волны повторений по уровням, динамические от базовой линии.
+                // Новичок: 10-12 → 12-15 → 15 → 15 (закрепление верха).
+                // Средний: от interBase, шаги +3/+2/+2 (дефолт 15 → 18 → 20 → 22).
+                // Продвинутый: от advBase (старт 18), шаг +2 (дефолт 18 → 20 → 22 → 24).
                 final Map<int, String> homeRepsBeginner = {
                         1: '10-12',
                         2: '12-15',
                         3: '15',
-                        4: '10',
+                        4: '15',
                 };
                 final Map<int, String> homeReps = {
-                        1: '15',
-                        2: '18',
-                        3: '20',
-                        4: '15',
+                        1: '$interBase',
+                        2: '${interBase + 3}',
+                        3: '${interBase + 5}',
+                        4: '${interBase + 7}',
+                };
+                final Map<int, String> advancedHomeReps = {
+                        1: '$advBase',
+                        2: '${advBase + 2}',
+                        3: '${advBase + 4}',
+                        4: '${advBase + 6}',
                 };
 
                 final cardioMode = _computeCardioMode(focusGroups, profile.goal);
@@ -301,7 +320,7 @@ class WorkoutGenerator {
                                         dayIndex: dayIndexGlobal,
                                         sessionMinutes: profile.sessionMinutes,
                                         daysPerWeek: profile.daysPerWeek,
-                                        prevDayNames: prevNames, // 👇
+                                        prevDayNames: prevNames,
                                 );
                                 // 👇 ДОМ: запоминаем состав только что собранного дня
                                 if (bases.isNotEmpty) {
@@ -371,15 +390,19 @@ class WorkoutGenerator {
                 final List<Set<int>> recentIsolationIds = [];
                 final List<Set<String>> recentIsolationFamilies = [];
                 final Set<int> usedCardioThisWeek = {};
+                // 👇 НОВОЕ: кардио предыдущего дня — чтобы одно и то же
+                // не вставало день за днём
+                Set<String> lastDayCardioNames = {};
                 final Set<int> usedBonusIds = {};
                 String? lastBonusZone;
 
                 final int isolationWindowDays = profile.daysPerWeek * 2;
 
                 for (int week = 1; week <= 4; week++) {
-                        if (usedCardioThisWeek.length > 6) {
-                                usedCardioThisWeek.clear();
-                        }
+                        // 👇 ИЗМЕНЕНО: сброс пула кардио — безусловно каждую неделю.
+                        // Раньше только при length > 6: у дома пул 3–5, условие
+                        // не срабатывало никогда — отсюда «Танцевальное кардио» каждый день.
+                        usedCardioThisWeek.clear();
 
                         for (int dayIndex = 0; dayIndex < dayPlans.length; dayIndex++) {
                                 final dayGroups = dayPlans[dayIndex];
@@ -430,6 +453,10 @@ class WorkoutGenerator {
                                         final uniqueCardio = allExercises.where((e) {
                                                 if (e.id == null || usedCardioThisWeek.contains(e.id)) return false;
                                                 if (warmupCardioEx != null && e.id == warmupCardioEx.id) return false;
+                                                // 👇 НОВОЕ: вчерашнее кардио не берём
+                                                if (lastDayCardioNames.contains(_normalizeName(e.name))) {
+                                                        return false;
+                                                }
                                                 if (!_isCardio(e)) return false;
                                                 if (!matchesEquipment(e, profile.equipment,
                                                     homeEquipment: profile.homeEquipment)) return false;
@@ -445,6 +472,10 @@ class WorkoutGenerator {
                                         final fallbackCardio = allExercises.where((e) {
                                                 if (e.id == null) return false;
                                                 if (warmupCardioEx != null && e.id == warmupCardioEx.id) return false;
+                                                // 👇 НОВОЕ: вчерашнее кардио не берём и здесь
+                                                if (lastDayCardioNames.contains(_normalizeName(e.name))) {
+                                                        return false;
+                                                }
                                                 if (!_isCardio(e)) return false;
                                                 if (!matchesEquipment(e, profile.equipment,
                                                     homeEquipment: profile.homeEquipment)) return false;
@@ -589,6 +620,12 @@ class WorkoutGenerator {
                                         }
                                 }
 
+                                // 👇 НОВОЕ: фиксируем финальный список кардио дня (после добора) —
+                                // завтра его не возьмём
+                                lastDayCardioNames = {
+                                        for (final e in cardioList) _normalizeName(e.name),
+                                };
+
                                 strengthList.sort((a, b) =>
                                     _getExerciseWeight(a).compareTo(_getExerciseWeight(b)));
                                 cardioList.sort((a, b) =>
@@ -666,9 +703,9 @@ class WorkoutGenerator {
                                 final dayId = await DatabaseHelper.instance.createWorkoutDay(day);
 
                                 // 👇 ДОМ: день челленджа наполняем обычной силовой (состав слота B),
-// чтобы отказ от челленджа не оставлял пустой день.
-// При согласии экран добавит челлендж поверх — см. обработку согласия.
-// ЗАЛ: поведение не меняем — зал решает эту задачу своей логикой.
+                                // чтобы отказ от челленджа не оставлял пустой день.
+                                // При согласии экран добавит челлендж поверх — см. обработку согласия.
+                                // ЗАЛ: поведение не меняем — зал решает эту задачу своей логикой.
                                 if (isChallengeDay && !isHome) {
                                         lastBonusZone = null;
                                         createdDays.add(day.copyWith(id: dayId));
@@ -678,7 +715,6 @@ class WorkoutGenerator {
                                         lastBonusZone = null;
                                 }
 
-
                                 final baseSets = _getSets(profile.level);
                                 final finalSets = (baseSets + setsAdjustment).clamp(2, 5);
                                 final progression = _getProgressionParams(week, profile.goal,
@@ -686,6 +722,10 @@ class WorkoutGenerator {
                                     _getReps(profile.goal));
 
                                 int setsCount = progression.sets;
+
+                                // 👇 НОВОЕ: разгрузочная неделя актуальна только для зала
+                                // (у дома 4-я неделя тестовая — защита повторов работает всегда)
+                                final bool isDeloadWeek = week == 4 && !isHome;
 
                                 if (warmupCardioEx != null) {
                                         final warmupExId = await DatabaseHelper.instance.addWorkoutExercise(
@@ -781,8 +821,8 @@ class WorkoutGenerator {
                                                 repsStr = '$minutes мин';
                                         } else if (_isTimedExercise(ex.name)) {
                                                 localSetsCount = setsCount;
-                                                // Дом + продвинутый — своя волна: планка и
-                                                // остальные таймед стартуют с 2 минут (120 сек).
+                                                // Дом + продвинутый — своя волна: планка и остальные таймед
+                                                // стартуют с 2 минут (120 сек), 4-я неделя — пик 180 сек.
                                                 int secs = enforceMinRepsHome
                                                     ? (advancedHomeTimedSeconds[week] ?? 120)
                                                     : progression.timedSeconds;
@@ -793,10 +833,10 @@ class WorkoutGenerator {
                                         } else {
                                                 localSetsCount = setsCount;
 
-                                                // 👇 ДОМ: волна повторений по уровню.
-                                                // Продвинутый идёт по своей волне ниже,
-                                                // новичок — 10-12 → 12-15 → 15 → 10,
-                                                // остальные — 15 → 18 → 20 → 15.
+                                                // 👇 ДОМ: волна повторений по уровню, от базовой линии цикла.
+                                                // Продвинутый — по своей волне (старт 18), новичок — по
+                                                // фиксированной, остальные — от interBase.
+                                                // Разгрузки для дома нет: 4-я неделя — тестовая (пик).
                                                 if (isHome && !enforceMinRepsHome) {
                                                         repsStr = (profile.level == 'beginner'
                                                             ? homeRepsBeginner[week]
@@ -814,12 +854,14 @@ class WorkoutGenerator {
                                                         }
                                                 }
 
-                                                // Дом + продвинутый — своя волна: 20 → 22 → 25 → 20 (разгрузка).
+                                                // Дом + продвинутый — своя волна от базовой линии,
+                                                // 4-я неделя — пик (разгрузки для дома нет).
                                                 if (enforceMinRepsHome) {
-                                                        repsStr = advancedHomeReps[week] ?? '20';
+                                                        repsStr = advancedHomeReps[week] ?? '18';
                                                 }
                                         }
 
+                                        // ═══ ЗАПИСЬ В БАЗУ ═══
                                         final workoutExId =
                                         await DatabaseHelper.instance.addWorkoutExercise(
                                                 WorkoutExercise(
@@ -843,10 +885,16 @@ class WorkoutGenerator {
                                                 if (!timed) {
                                                         plannedReps = _parseReps(repsStr);
                                                         final int? lastReps = lastRepsByExercise[ex.id];
-                                                        if (plannedReps != null &&
+                                                        // 👇 ИЗМЕНЕНО: защита отключается только на разгрузке зала
+                                                        // (isDeloadWeek уже учитывает !isHome). Потолок +2:
+                                                        // волна не вырождается в плато.
+                                                        if (!isDeloadWeek &&
+                                                            plannedReps != null &&
                                                             lastReps != null &&
                                                             lastReps > plannedReps) {
-                                                                plannedReps = lastReps;
+                                                                plannedReps = (lastReps > plannedReps + 2)
+                                                                    ? plannedReps + 2
+                                                                    : lastReps;
                                                         }
                                                 }
 
@@ -986,10 +1034,16 @@ class WorkoutGenerator {
                                                                 if (!bonusTimed) {
                                                                         bonusPlannedReps = _parseReps(bonusReps);
                                                                         final int? bonusLastReps = lastRepsByExercise[bonusEx.id];
-                                                                        if (bonusPlannedReps != null &&
+                                                                        // 👇 ИЗМЕНЕНО: та же защита, что в основном блоке —
+                                                                        // без разгрузки зала, с потолком +2
+                                                                        if (!isDeloadWeek &&
+                                                                            bonusPlannedReps != null &&
                                                                             bonusLastReps != null &&
                                                                             bonusLastReps > bonusPlannedReps) {
-                                                                                bonusPlannedReps = bonusLastReps;
+                                                                                bonusPlannedReps =
+                                                                                (bonusLastReps > bonusPlannedReps + 2)
+                                                                                    ? bonusPlannedReps + 2
+                                                                                    : bonusLastReps;
                                                                         }
                                                                 }
 
@@ -1331,10 +1385,26 @@ class WorkoutGenerator {
                 required int dayIndex,
                 required int sessionMinutes,
                 required int daysPerWeek,
-                Set<String> prevDayNames = const {}, // 👇 НОВОЕ
+                Set<String> prevDayNames = const {},
         }) {
                 final blocked = _buildBlockedZones(limitations);
                 final result = <Exercise>[];
+                for (final pattern in patterns) {
+                        if (pattern == 'cardio') continue;
+                        print('===== ПАТТЕРН: $pattern =====');
+                        for (final e in allExercises) {
+                                if (_patternOf(e) != pattern) continue;
+                                final reasons = <String>[];
+                                if (isBaseExercise(e)) reasons.add('base');
+                                if (usedIds.contains(e.id)) reasons.add('used');
+                                if (_isBlocked(e, blocked)) reasons.add('blocked');
+                                if (!matchesEquipment(e, equipment, homeEquipment: homeEquipment)) {
+                                        reasons.add('equipment');
+                                }
+                                if (!_isDifficultyAllowed(e, level, equipment)) reasons.add('difficulty');
+                                print('${e.name} -> ${reasons.isEmpty ? "ДОСТУПЕН" : reasons.join(", ")}');
+                        }
+                }
 
                 // Общие проверки кандидата (базы и изоляции проверяем одинаково)
                 bool passes(Exercise e) {
@@ -1347,7 +1417,7 @@ class WorkoutGenerator {
                         return true;
                 }
 
-                // 👇 НОВОЕ: упражнение из предыдущего дня в этот день не берём
+                // Упражнение из предыдущего дня в этот день не берём
                 bool notInPrevDay(Exercise e) =>
                     !prevDayNames.contains(_normalizeName(e.name));
 
@@ -1361,7 +1431,7 @@ class WorkoutGenerator {
                                 if (!isBaseExercise(e)) return false;
                                 if (usedIds.contains(e.id)) return false;
                                 if (!passes(e)) return false;
-                                if (!notInPrevDay(e)) return false; // 👇
+                                if (!notInPrevDay(e)) return false;
                                 if (_patternOf(e) != pattern) return false;
                                 return true;
                         }).toList();
@@ -1379,7 +1449,7 @@ class WorkoutGenerator {
                                 continue;
                         }
 
-                        // 1б. 👇 Базы нет — изоляция того же паттерна (не использованная,
+                        // 1б. Базы нет — изоляция того же паттерна (не использованная,
                         //     семья не повторяется, НЕ из прошлого дня)
                         var isolation = allExercises.where((e) {
                                 if (isBaseExercise(e)) return false;
@@ -1387,18 +1457,18 @@ class WorkoutGenerator {
                                 if (usedIds.contains(e.id)) return false;
                                 if (usedFamilies.contains(familyOf(e))) return false;
                                 if (!passes(e)) return false;
-                                if (!notInPrevDay(e)) return false; // 👇
+                                if (!notInPrevDay(e)) return false;
                                 return _patternOf(e) == pattern;
                         }).toList();
 
                         if (isolation.isEmpty) {
-                                // 1в. 👇 Снимаем дедупликацию по семьям (но НЕ прошлый день)
+                                // 1в. Снимаем дедупликацию по семьям (но НЕ прошлый день)
                                 isolation = allExercises.where((e) {
                                         if (isBaseExercise(e)) return false;
                                         if (_isCardio(e)) return false;
                                         if (usedIds.contains(e.id)) return false;
                                         if (!passes(e)) return false;
-                                        if (!notInPrevDay(e)) return false; // 👇
+                                        if (!notInPrevDay(e)) return false;
                                         return _patternOf(e) == pattern;
                                 }).toList();
                         }
@@ -1444,20 +1514,20 @@ class WorkoutGenerator {
                                 if (usedIds.contains(e.id)) return false;
                                 if (usedFamilies.contains(familyOf(e))) return false;
                                 if (!passes(e)) return false;
-                                if (!notInPrevDay(e)) return false; // 👇
+                                if (!notInPrevDay(e)) return false;
                                 final hitsZone = e.muscleGroups
                                     .any((m) => m == focusZone || zoneMembers.contains(m));
                                 if (!hitsZone) return false;
                                 return true;
                         }).toList();
 
-                        // 👇 Если по фокус-зоне всё вычерпано — берём без дедупликации
-                        //    по семьям (ид-дедупликацию и прошлый день сохраняем)
+                        // Если по фокус-зоне всё вычерпано — берём без дедупликации
+                        // по семьям (ид-дедупликацию и прошлый день сохраняем)
                         if (extraCandidates.isEmpty) {
                                 extraCandidates = allExercises.where((e) {
                                         if (usedIds.contains(e.id)) return false;
                                         if (!passes(e)) return false;
-                                        if (!notInPrevDay(e)) return false; // 👇
+                                        if (!notInPrevDay(e)) return false;
                                         final hitsZone = e.muscleGroups
                                             .any((m) => m == focusZone || zoneMembers.contains(m));
                                         if (!hitsZone) return false;
@@ -1802,10 +1872,13 @@ class WorkoutGenerator {
 
         // ═══ ВСПОМОГАТЕЛЬНЫЕ ПРОВЕРКИ ═══
         static bool _isHighIntensityCardio(String lowerName) {
+                // 👇 ИЗМЕНЕНО: 'колен' ловило «приседания с резинкой НАД КОЛЕНЯМИ».
+                // Полная фраза — только про бег с высоким подъёмом колен.
                 if (lowerName.contains('берпи') ||
                     lowerName.contains('скалолаз') ||
                     lowerName.contains('джеки') ||
-                    lowerName.contains('колен')) return true;
+                    lowerName.contains('подниманием колен') ||
+                    lowerName.contains('подниманием колени')) return true;
                 if (lowerName.contains('канат') &&
                     (lowerName.contains('махи') ||
                         lowerName.contains('волны') ||
@@ -2148,6 +2221,8 @@ class WorkoutGenerator {
         }
 
         // ═══ ПРОГРЕССИЯ ═══
+        // ЗАЛ: без изменений, включая разгрузку на 4-й неделе ('15').
+        // ДОМ: волны пересчитаны выше от базовой линии, зал их не использует.
         static int _getSets(String level) =>
             level == 'beginner' ? 2 : (level == 'advanced' ? 4 : 3);
 
@@ -2260,30 +2335,8 @@ class WorkoutGenerator {
                 return int.tryParse(match.group(1) ?? '');
         }
 
-        // ═══ МИНИМУМ ПОВТОРОВ ДЛЯ ДОМА + ПРОДВИНУТЫЙ ═══
-        // Поднимает каждое число в строке повторов до минимума:
-        // '15' → '20', '12-15' → '20-20'. Диапазоны с обеими границами
-        // >= min не трогает. Форматы «60 сек» / «2 мин» возвращает как есть
-        // (не парсятся как чистое число).
-        static String _enforceMinReps(String reps, int min) {
-                final s = reps.trim();
-                // Диапазон вида '12-15'
-                final rangeMatch = RegExp(r'^(\d+)\s*-\s*(\d+)$').firstMatch(s);
-                if (rangeMatch != null) {
-                        final lo = int.parse(rangeMatch.group(1)!);
-                        final hi = int.parse(rangeMatch.group(2)!);
-                        final newLo = lo < min ? min : lo;
-                        final newHi = hi < newLo ? newLo : hi;
-                        return '$newLo-$newHi';
-                }
-                // Одиночное число
-                final single = int.tryParse(s);
-                if (single != null) {
-                        return single < min ? '$min' : s;
-                }
-                // Нестандартный формат — не трогаем
-                return s;
-        }
+// 👇 УДАЛЕНО: _enforceMinReps — мёртвый код, нигде не вызывался.
+// Его роль выполняют динамические волны homeReps / advancedHomeReps.
 }
 
 class _ProgressionParams {

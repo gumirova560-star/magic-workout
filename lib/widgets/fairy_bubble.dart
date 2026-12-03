@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../data/fairy_mood.dart';
 import '../data/fairy_phrases.dart';
@@ -115,43 +114,49 @@ class _FairyBubbleState extends State<FairyBubble> {
     return Positioned(
       top: isYoga ? null : 100,
       bottom: isYoga ? 250 : null,
-      right: 20,
+      left: 16,
+      right: 16,
       child: GestureDetector(
         onTap: () => setState(() => _visible = false),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              constraints: const BoxConstraints(maxWidth: 240),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                      if (isDark) ...[
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.7),
+                          blurRadius: 12,
+                          spreadRadius: -2,
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.4),
+                          blurRadius: 20,
+                          spreadRadius: -4,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (isDark) ...[
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.7),
-                      blurRadius: 12,
-                      spreadRadius: -2,
+                  child: Text(
+                    _text,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
                     ),
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      spreadRadius: -4,
-                    ),
-                  ],
-                ],
-              ),
-              child: Text(
-                _text,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  ),
                 ),
               ),
             ),

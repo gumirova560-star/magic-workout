@@ -105,13 +105,15 @@ class _FairyBubbleState extends State<FairyBubble> {
     super.dispose();
   }
 
-  // ═══ НОВОЕ: картинка с белым контуром по силуэту ═══
-  // Оригинал обкладывается N смещёнными белыми копиями — вместе
-  // они сливаются в контур толщиной ~outlineWidth. Работает только
-  // на тёмной теме (вызывающая сторона решает, где применять).
+  // ═══ ИЗМЕНЕНО: контур по силуэту + свечение, как у облачка ═══
+  // Слои снизу вверх:
+  // 1. размытая белая копия — мягкий ореол (аналог BoxShadow у рамки)
+  // 2. N смещённых белых копий — плотный белый контур (аналог Border.all)
+  // 3. сама фея
   Widget _outlinedSprite(String asset, {
     required double size,
     double outlineWidth = 1.5,
+    double glowRadius = 10,
     int samples = 16,
   }) {
     const whiteFilter = ColorFilter.matrix([
@@ -131,6 +133,15 @@ class _FairyBubbleState extends State<FairyBubble> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        // 1. свечение: размытая белая копия силуэта
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: glowRadius,
+            sigmaY: glowRadius,
+          ),
+          child: ColorFiltered(colorFilter: whiteFilter, child: base),
+        ),
+        // 2. контур: смещённые белые копии по кругу
         for (int i = 0; i < samples; i++)
           Transform.translate(
             offset: Offset(
@@ -139,6 +150,7 @@ class _FairyBubbleState extends State<FairyBubble> {
             ),
             child: ColorFiltered(colorFilter: whiteFilter, child: base),
           ),
+        // 3. оригинал
         base,
       ],
     );
@@ -172,7 +184,6 @@ class _FairyBubbleState extends State<FairyBubble> {
                     blurRadius: 8,
                     offset: const Offset(0, 4),
                   ),
-                  // 👇 НОВОЕ: светящийся белый контур пузырька (только тёмная тема)
                   if (isDark) ...[
                     const BoxShadow(color: Colors.white, blurRadius: 5, spreadRadius: -2),
                     BoxShadow(
@@ -182,7 +193,6 @@ class _FairyBubbleState extends State<FairyBubble> {
                     ),
                   ],
                 ],
-                // 👇 НОВОЕ: белая рамка пузырька (только тёмная тема)
                 border: isDark
                     ? Border.all(color: Colors.white, width: 1.5)
                     : null,
@@ -196,18 +206,20 @@ class _FairyBubbleState extends State<FairyBubble> {
               ),
             ),
             const SizedBox(width: 8),
-            // 👇 ИЗМЕНЕНО: фея с контуром на тёмной теме, обычная — на светлой
+            // 👇 ИЗМЕНЕНО: фея 160 px (было 80), с контуром и свечением
+            // на тёмной теме; на светлой — как раньше
             if (isDark)
               _outlinedSprite(
                 _mood.asset,
-                size: 80,
+                size: 160,
                 outlineWidth: 1.5,
+                glowRadius: 10,
               )
             else
               Image.asset(
                 _mood.asset,
-                width: 80,
-                height: 80,
+                width: 160,
+                height: 160,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(
                   Icons.auto_awesome,

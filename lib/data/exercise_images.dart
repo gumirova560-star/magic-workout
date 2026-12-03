@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'fairy_glow.dart'; // Общий виджет свечения: обводка + ореол на тёмной теме
 
 // ═══════════════════════════════════════════════════════════════
 // Картинки упражнений для экранов челленджей.
@@ -25,7 +26,7 @@ const Map<String, String> kExerciseImages = {
   'squats_100': 'assets/fairy/fairy_squats.png',
   // 'pushups_50': 'assets/fairy/fairy_pushups.webp',
   'crunches_100': 'assets/fairy/fairy_crunches.png', // Скручивания (временно: поза «отдыха», в бэклоге перегенерация)
-  // 'side_lunges_60': 'assets/fairy/fairy_lunges.webp',
+  'side_lunges_60': 'assets/fairy/fairy_lunges.png', // Боковые выпады (новая фея; файл переименуй из «присед без фона.png»)
 };
 
 // Для утреннего круга: имя упражнения -> id челленджа с той же картинкой.
@@ -41,6 +42,8 @@ const Map<String, String> kCircuitExerciseToTaskId = {
 
 /// Виджет картинки упражнения. Показывает ассет по taskId,
 /// а при отсутствии картинки ничего не занимает и не ломает разметку.
+/// На тёмной теме картинка получает белую обводку и свечение
+/// (как фея в пузырьке) — через общий GlowingFairy.
 class ExerciseImage extends StatelessWidget {
   final String taskId;
   final double height;
@@ -52,11 +55,11 @@ class ExerciseImage extends StatelessWidget {
     final path = kExerciseImages[taskId];
     if (path == null) return const SizedBox.shrink();
 
-    return Image.asset(
-      path,
-      height: height,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    // GlowingFairy сам решает: обводка и свечение на тёмной теме,
+    // обычная картинка на светлой. errorBuilder внутри.
+    return GlowingFairy(
+      asset: path,
+      size: height,
     );
   }
 }

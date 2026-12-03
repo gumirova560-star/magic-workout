@@ -12,7 +12,9 @@ class WorkoutDay {
   DateTime? completedAt;
   int? weekNumber;
   int? cycleNumber;
-  String? userMood; // 👈 НОВОЕ: 'ready' / 'tired' — самочувствие перед стартом
+  String? userMood; // 'ready' / 'tired' — самочувствие перед стартом
+  int replacedWithHome; // 1 — день заменён на домашнюю тренировку
+  String? originalSnapshot; // 👇 НОВОЕ: снимок исходного дня до замены на домашнюю
 
   WorkoutDay({
     this.id,
@@ -29,6 +31,8 @@ class WorkoutDay {
     this.weekNumber,
     this.cycleNumber,
     this.userMood,
+    this.replacedWithHome = 0,
+    this.originalSnapshot, // 👇 НОВОЕ
   }) : date = date ?? DateTime.now();
 
   Map<String, dynamic> toMap() {
@@ -46,7 +50,9 @@ class WorkoutDay {
       'completedAt': completedAt?.toIso8601String(),
       'weekNumber': weekNumber,
       'cycleNumber': cycleNumber,
-      'userMood': userMood, // 👈 НОВОЕ
+      'userMood': userMood,
+      'replacedWithHome': replacedWithHome,
+      'originalSnapshot': originalSnapshot, // 👇 НОВОЕ
     };
   }
 
@@ -65,7 +71,10 @@ class WorkoutDay {
       completedAt: DateTime.tryParse(map['completedAt']?.toString() ?? ''),
       weekNumber: map['weekNumber'],
       cycleNumber: map['cycleNumber'],
-      userMood: map['userMood'], // 👈 НОВОЕ
+      userMood: map['userMood'],
+      // у старых записей колонки нет → null → 0 (не заменён)
+      replacedWithHome: (map['replacedWithHome'] as int?) ?? 0,
+      originalSnapshot: map['originalSnapshot'] as String?, // 👇 НОВОЕ
     );
   }
 
@@ -83,7 +92,9 @@ class WorkoutDay {
     DateTime? completedAt,
     int? weekNumber,
     int? cycleNumber,
-    String? userMood, // 👈 НОВОЕ
+    String? userMood,
+    int? replacedWithHome,
+    String? originalSnapshot, // 👇 НОВОЕ
   }) {
     return WorkoutDay(
       id: id ?? this.id,
@@ -100,8 +111,15 @@ class WorkoutDay {
       weekNumber: weekNumber ?? this.weekNumber,
       cycleNumber: cycleNumber ?? this.cycleNumber,
       userMood: userMood ?? this.userMood,
+      replacedWithHome: replacedWithHome ?? this.replacedWithHome,
+      // 👇 НОВОЕ: снимок чистится пустой строкой (''), а не null —
+      // copyWith с null не перезаписывает значение
+      originalSnapshot: originalSnapshot ?? this.originalSnapshot,
     );
   }
+
+  // читаемая проверка для UI и фильтров прогрессии
+  bool get isHomeReplacement => replacedWithHome == 1;
 
   String get statusLabel {
     switch (status) {

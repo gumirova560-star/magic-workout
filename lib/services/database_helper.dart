@@ -22,7 +22,8 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-  static const int _dbVersion = 23;
+  // 👇 ИЗМЕНЕНО: версия 24 → 25 (колонка originalSnapshot у workout_days)
+  static const int _dbVersion = 25;
   static const String _dbName = 'workout_tracker.db';
 
   Future<Database> get database async {
@@ -130,7 +131,8 @@ class DatabaseHelper {
       CREATE TABLE workout_days (
         id INTEGER PRIMARY KEY AUTOINCREMENT, profileId INTEGER NOT NULL, templateId INTEGER, name TEXT NOT NULL,
         type TEXT NOT NULL, date TEXT NOT NULL, status TEXT NOT NULL, durationMinutes INTEGER, notes TEXT,
-        startedAt TEXT, completedAt TEXT, weekNumber INTEGER, cycleNumber INTEGER, userMood TEXT
+        startedAt TEXT, completedAt TEXT, weekNumber INTEGER, cycleNumber INTEGER, userMood TEXT,
+        replacedWithHome INTEGER DEFAULT 0, originalSnapshot TEXT
       )
     ''');
     await db.execute('''
@@ -347,8 +349,23 @@ class DatabaseHelper {
 
     if (oldVersion < 23) {
       try {
-        // 👇 Вызываем обновленный метод (он теперь принимает DatabaseExecutor)
+        // Вызываем обновленный метод (он теперь принимает DatabaseExecutor)
         await _syncExercisesInto(db);
+      } catch (_) {}
+    }
+
+    // Разовая замена дня зала на домашнюю тренировку
+    if (oldVersion < 24) {
+      try {
+        await db.execute('ALTER TABLE workout_days ADD COLUMN replacedWithHome INTEGER DEFAULT 0');
+      } catch (_) {}
+    }
+
+    // 👇 НОВОЕ: снимок исходного дня для отмены замены на домашнюю
+    if (oldVersion < 25) {
+      try {
+        await db.execute(
+            'ALTER TABLE workout_days ADD COLUMN originalSnapshot TEXT');
       } catch (_) {}
     }
   }
@@ -419,13 +436,13 @@ class DatabaseHelper {
 
   Future<void> syncExercises() async {
     final db = await database;
-    // 👇 ОБОРАЧИВАЕМ В ТРАНЗАКЦИЮ: все вставки/обновления уйдут одним пакетом, это в 10-20 раз быстрее
+    // ОБОРАЧИВАЕМ В ТРАНЗАКЦИЮ: все вставки/обновления уйдут одним пакетом, это в 10-20 раз быстрее
     await db.transaction((txn) async {
       await _syncExercisesInto(txn);
     });
   }
 
-  // 👇 Меняем тип с Database на DatabaseExecutor (работает и с БД, и с транзакцией)
+  // Меняем тип с Database на DatabaseExecutor (работает и с БД, и с транзакцией)
   Future<void> _syncExercisesInto(DatabaseExecutor db) async {
     await _dedupeBuiltinExercises(db);
     final existing = await db.query('exercises', columns: ['id', 'name']);
@@ -466,7 +483,7 @@ class DatabaseHelper {
     }
   }
 
-  // 👇 Меняем тип с Database на DatabaseExecutor
+  // Меняем тип с Database на DatabaseExecutor
   Future<void> _dedupeBuiltinExercises(DatabaseExecutor db) async {
     final rows = await db.query('exercises',
         where: 'isCustom = 0', columns: ['id', 'name']);
@@ -1182,6 +1199,8 @@ class DatabaseHelper {
         AND wd.date >= ?
         $excludeCondition
         AND wd.status = 'completed'
+        AND wd.type != 'challenge'
+        AND COALESCE(wd.replacedWithHome, 0) = 0
         AND (we.replacedByItemId = ? OR we.itemId = ?)
         AND we.itemType = 'exercise'
         AND we.isWarmup = 0
@@ -1200,6 +1219,8 @@ class DatabaseHelper {
           AND wd.date >= ?
           $excludeCondition
           AND wd.status = 'completed'
+          AND wd.type != 'challenge'
+          AND COALESCE(wd.replacedWithHome, 0) = 0
           AND (we.replacedByItemId = ? OR we.itemId = ?)
           AND we.itemType = 'exercise'
           AND we.isWarmup = 0

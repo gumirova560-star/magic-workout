@@ -131,7 +131,9 @@ class _ChallengeWheelScreenState extends State<ChallengeWheelScreen>
     if (_result == null) return;
 
     if (_result == ChallengeType.reps300) {
+      // 👇 НОВОЕ: страховка — профиль обязан существовать для перехода
       final profile = await DatabaseHelper.instance.getProfileById(widget.profileId);
+      if (profile == null) return;
       final allEx = await DatabaseHelper.instance.getExercises();
 
       if (!mounted) return;
@@ -175,13 +177,17 @@ class _ChallengeWheelScreenState extends State<ChallengeWheelScreen>
 
     final profile = await DatabaseHelper.instance.getProfileById(widget.profileId);
     if (profile != null) {
-      // 👇 ИСПРАВЛЕНО: bodyweight (дом без инвентаря) — тоже домашняя
-      // ветка. Раньше такой профиль уходил в «забытые зоны» с заловой
-      // механикой и получал тренажёры.
+      // bodyweight (дом без инвентаря) — тоже домашняя ветка.
       if (profile.equipment == 'home' || profile.equipment == 'bodyweight') {
-        // ДОМ: обычная силовая по паттернам (как генерирует WorkoutGenerator),
-        // «забытые зоны» — только зал-механика
-        await _generateHomeStrengthWorkout(updated, profile);
+        // 👇 ИЗМЕНЕНО: генератор уже наполнил день силовой (с разминкой
+        // и заминкой) — оставляем контент, меняем только тип.
+        // Перегенерация — лишь страховка для пустых «зомби»-дней
+        // (день создан, но содержимого нет).
+        final existing = await DatabaseHelper.instance.getWorkoutExercises(updated.id!);
+        final hasStrength = existing.any((e) => !e.isWarmup && !e.isCoolDown);
+        if (!hasStrength) {
+          await _generateHomeStrengthWorkout(updated, profile);
+        }
       } else {
         await _generateForgottenZonesWorkout(updated, profile);
       }

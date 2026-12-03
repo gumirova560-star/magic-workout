@@ -194,14 +194,19 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         _loading = false;
       });
 
-      // 👇 ИЗМЕНЕНО: вместо holdScreenPhrases() и баннера — нативный диалог
+      // 👇 ИЗМЕНЕНО: вместо holdScreenPhrases() и баннера — нативный диалог.
+      // 👇 НОВОЕ: предложение обновить план — только когда план есть.
+      // Без плана менять нечего: молча фиксируем текущий хеш,
+      // чтобы диалог не выскакивал перед первым созданием.
       final shouldAsk = await _shouldSuggestPlanUpdate(active);
       await FairyReactionService().setActiveProfile(active.id, active.name, gender: active.gender);
 
-      if (shouldAsk) {
+      if (shouldAsk && _monthDays.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _showProfileChangedDialog(active);
         });
+      } else if (shouldAsk) {
+        await _saveProfileHashAsAccepted(active);
       }
     } else {
       if (!mounted) return;
@@ -584,7 +589,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
-  // 👇 УЧИТЫВАЕТ ИНВЕНТАРЬ И УРОВЕНЬ
+  // 👇 v22: учитываем уровень и таймеды. Раньше всем базам писалось
+  // '10-12' (у среднего план 15+ соблюдался только частично),
+  // а планка получала строку '10-12' и на экране читалась как «10 секунд».
   Future<void> _generateForgottenZonesWorkout(WorkoutDay day, UserProfile profile) async {
     final existing = await DatabaseHelper.instance.getWorkoutExercises(day.id!);
     for (final e in existing) {
@@ -616,15 +623,29 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
     final selectedBases = bases.take(3).toList();
 
+    // Базы: новичок — диапазон, средний и выше — план уровня.
+    // При цели на массу диапазон уже, но челлендж-день день замены
+    // живёт по правилам тонуса/похудения — 10-12 только новичку.
+    final String baseReps = profile.level == 'beginner' ? '10-12' : '15';
+
     int order = 1;
     for (final ex in selectedBases) {
+      // 👇 НОВОЕ: таймеды получают секунды по волне уровня,
+      // а не строку повторов
+      final String reps;
+      if (WorkoutGenerator.isTimedExercise(ex.name)) {
+        final secs = WorkoutGenerator.timedSecondsFor(profile.level, day.weekNumber);
+        reps = '$secs сек';
+      } else {
+        reps = baseReps;
+      }
       final we = WorkoutExercise(
         workoutDayId: day.id!,
         itemType: 'exercise',
         itemId: ex.id!,
         order: order++,
         sets: 3,
-        reps: '10-12',
+        reps: reps,
       );
       final newId = await DatabaseHelper.instance.addWorkoutExercise(we);
       for (int s = 1; s <= 3; s++) {
@@ -658,13 +679,21 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         if (added >= 6) break;
         usedIds.add(ex.id!);
 
+        final String reps;
+        if (WorkoutGenerator.isTimedExercise(ex.name)) {
+          final secs = WorkoutGenerator.timedSecondsFor(profile.level, day.weekNumber);
+          reps = '$secs сек';
+        } else {
+          reps = '15';
+        }
+
         final we = WorkoutExercise(
           workoutDayId: day.id!,
           itemType: 'exercise',
           itemId: ex.id!,
           order: order++,
           sets: 3,
-          reps: '15',
+          reps: reps,
         );
         final newId = await DatabaseHelper.instance.addWorkoutExercise(we);
         for (int s = 1; s <= 3; s++) {
@@ -868,6 +897,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             const SizedBox(width: 8),
                             Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: accentColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)), child: Text('⏳ В процессе', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor))),
                           ],
+                          // 👇 НОВОЕ: бейдж домашней замены (виден и в истории,
+                          // потому что карточка одна и та же)
+                          if (day.isHomeReplacement) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00B894).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text('🏠 Домашняя',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF00B894))),
+                            ),
+                          ],
                           if (!isCompleted && !isInProgress && !isUnlocked) ...[
                             const SizedBox(width: 8),
                             Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)), child: const Text('🔒 Закрыто', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey))),
@@ -895,6 +938,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                 ),
                 // 👇 Перенос — только для запланированных разблокированных дней текущей недели
                 if (day.status == 'planned' && isUnlocked && _isWithinCurrentWeek(day.date)) ...[
+                  // 👇 НОВОЕ: замена на домашнюю — только у профиля с залом
+                  if (_activeProfile?.equipment == 'gym')
+                    IconButton(
+                      tooltip: 'Заменить на домашнюю',
+                      icon: Icon(Icons.home_rounded,
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                      onPressed: () => _showHomeEquipmentDialog(day),
+                    ),
                   IconButton(
                     tooltip: 'Перенести',
                     icon: Icon(Icons.event_repeat_rounded,
@@ -1155,11 +1206,194 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     : null,
               );
             }),
+            // 👇 НОВОЕ: замена дня на домашнюю — только для зала
+            if (_activeProfile?.equipment == 'gym' && day.status == 'planned') ...[
+              const Divider(height: 24),
+              ListTile(
+                leading: const Icon(Icons.home_rounded, color: Color(0xFF6C5CE7)),
+                title: const Text('Заменить на домашнюю тренировку',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Соберём тренировку из того, что есть дома'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showHomeEquipmentDialog(day);
+                },
+              ),
+            ],
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
+  }
+
+  // ═══ НОВОЕ: разовая замена дня зала на домашнюю тренировку ═══
+
+  static const Map<String, String> _homeEquipmentLabels = {
+    'dumbbells': 'Гантели',
+    'resistance_band': 'Резинки / эспандеры',
+    'ankle_weights': 'Утяжелители на ноги',
+    'kettlebell': 'Гиря',
+    'jump_rope': 'Скакалка',
+    'pullup_bar': 'Турник',
+    'dip_bar': 'Брусья',
+    'bench': 'Скамья / устойчивый стул',
+    'yoga_mat': 'Коврик',
+    'treadmill': 'Беговая дорожка',
+    'bike': 'Велотренажёр',
+    'elliptical': 'Эллипс',
+    'rower': 'Гребной тренажёр',
+    'stepper': 'Степпер',
+  };
+
+  Future<void> _showHomeEquipmentDialog(WorkoutDay day) async {
+    final profile = _activeProfile;
+    if (profile == null) return;
+
+    final knownKeys = _homeEquipmentLabels.keys.toSet();
+    // Предвыборка — то, что уже сохранено в профиле
+    final selected = profile.homeEquipment.where(knownKeys.contains).toSet();
+    // Неизвестные коды (если появятся) сохраняем как есть
+    final unknown = profile.homeEquipment.where((e) => !knownKeys.contains(e)).toList();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Что есть дома из инвентаря?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Из этого соберём домашнюю тренировку на выбранную дату',
+                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: _homeEquipmentLabels.entries.map((entry) {
+                        final isChecked = selected.contains(entry.key);
+                        return CheckboxListTile(
+                          value: isChecked,
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: const Color(0xFF6C5CE7),
+                          title: Text(entry.value, style: const TextStyle(fontSize: 15)),
+                          onChanged: (v) => setLocal(() {
+                            v == true
+                                ? selected.add(entry.key)
+                                : selected.remove(entry.key);
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (selected.isEmpty)
+                  const Text(
+                    'Если ничего не выбрать — соберём тренировку с собственным весом',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    textAlign: TextAlign.center,
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Отмена'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF6C5CE7),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('Заменить'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    await _replaceDayWithHome(day, [...selected, ...unknown]);
+  }
+
+  Future<void> _replaceDayWithHome(WorkoutDay day, List<String> equipment) async {
+    final profile = _activeProfile;
+    // 👇 ИЗМЕНЕНО: явная проверка — она продвигает profile к non-null,
+    // и все обращения к полям ниже становятся безопасными
+    if (profile == null || profile.id == null) return;
+
+
+    setState(() => _generating = true);
+    try {
+      // Сохраняем выбор инвентаря в профиль — в следующий раз
+      // диалог откроется с тем же набором (на зал это не влияет)
+      final updated = UserProfile(
+        id: profile.id,
+        name: profile.name,
+        gender: profile.gender,
+        age: profile.age,
+        height: profile.height,
+        weight: profile.weight,
+        level: profile.level,
+        goal: profile.goal,
+        focusAreas: profile.focusAreas,
+        limitations: profile.limitations,
+        equipment: profile.equipment,
+        homeEquipment: equipment,
+        daysPerWeek: profile.daysPerWeek,
+        trainingWeekdays: profile.trainingWeekdays,
+        sessionMinutes: profile.sessionMinutes,
+        timeRangeLabel: profile.timeRangeLabel,
+        createdAt: profile.createdAt,
+        avatarPath: profile.avatarPath,
+        beforePhotoPath: profile.beforePhotoPath,
+        beforeSidePath: profile.beforeSidePath,
+        beforeBackPath: profile.beforeBackPath,
+        bodyType: profile.bodyType,
+      );
+      await DatabaseHelper.instance.updateProfile(updated);
+      if (mounted) setState(() => _activeProfile = updated);
+
+      final ok = await WorkoutGenerator.replaceDayWithHome(
+        day: day,
+        profile: updated,
+        homeEquipment: equipment,
+      );
+      if (!mounted) return;
+      _showMessage(ok
+          ? 'День заменён на домашнюю тренировку 🏠'
+          : 'Не удалось собрать домашнюю тренировку — день оставлен без изменений');
+    } catch (e) {
+      if (mounted) _showMessage('Ошибка замены: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _generating = false);
+        await _loadData();
+      }
+    }
   }
 
   Widget _buildLastWeekCard(BuildContext context) {

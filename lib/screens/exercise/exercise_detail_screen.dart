@@ -7,6 +7,7 @@ import '../../models/exercise.dart';
 /// Показывает: описание, технику, ошибки, советы.
 /// 3 цветные кнопки поиска (сразу под бейджами):
 ///   ▶ Видео / 🖼 Картинки / 🧬 Анатомия мышц.
+/// Долгое нажатие на «Видео» открывает YouTube-поиск.
 class ExerciseDetailScreen extends StatelessWidget {
   final Exercise exercise;
 
@@ -24,7 +25,7 @@ class ExerciseDetailScreen extends StatelessWidget {
 
   bool get _isStretch =>
       exercise.muscleGroups.contains('full_body') ||
-      exercise.name.toLowerCase().contains('растяж');
+          exercise.name.toLowerCase().contains('растяж');
 
   List<Color> get _gradientColors {
     if (_isCardio) {
@@ -43,12 +44,20 @@ class ExerciseDetailScreen extends StatelessWidget {
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  ОТКРЫТИЕ ЯНДЕКС-ССЫЛОК
+  //  ОТКРЫТИЕ ПОИСКОВЫХ ССЫЛОК
   // ═══════════════════════════════════════════════════════════
+
+  /// Канонический поисковый термин: убираем уточнения в скобках,
+  /// чтобы «Жим ногами (положение 2)» не портил выдачу.
+  String get _searchTerm {
+    final cleaned =
+    exercise.name.replaceAll(RegExp(r'\([^)]*\)'), '').trim();
+    return cleaned.isEmpty ? exercise.name : cleaned;
+  }
 
   Future<void> _openYandexVideo(BuildContext context) async {
     final query = Uri.encodeComponent(
-      '${exercise.name} техника выполнения',
+      '"$_searchTerm" техника выполнения упражнения',
     );
     final url = Uri.parse(
       'https://yandex.ru/video/search?text=$query',
@@ -56,9 +65,19 @@ class ExerciseDetailScreen extends StatelessWidget {
     await _launch(context, url);
   }
 
+  Future<void> _openYoutubeVideo(BuildContext context) async {
+    final query = Uri.encodeComponent(
+      '$_searchTerm техника выполнения упражнения',
+    );
+    final url = Uri.parse(
+      'https://www.youtube.com/results?search_query=$query',
+    );
+    await _launch(context, url);
+  }
+
   Future<void> _openYandexImages(BuildContext context) async {
     final query = Uri.encodeComponent(
-      '${exercise.name} техника выполнения',
+      '"$_searchTerm" упражнение техника выполнения',
     );
     final url = Uri.parse(
       'https://yandex.ru/images/search?text=$query',
@@ -68,7 +87,7 @@ class ExerciseDetailScreen extends StatelessWidget {
 
   Future<void> _openYandexAnatomy(BuildContext context) async {
     final query = Uri.encodeComponent(
-      '${exercise.name} анатомия мышц',
+      '"$_searchTerm" какие мышцы работают анатомия',
     );
     final url = Uri.parse(
       'https://yandex.ru/images/search?text=$query',
@@ -260,11 +279,11 @@ class ExerciseDetailScreen extends StatelessWidget {
   }
 
   Widget _badge(
-    ThemeData theme, {
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
+      ThemeData theme, {
+        required IconData icon,
+        required String label,
+        required Color color,
+      }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -294,12 +313,12 @@ class ExerciseDetailScreen extends StatelessWidget {
   // ═══════════════════════════════════════════════════════════
 
   Widget _section(
-    ThemeData theme, {
-    required IconData icon,
-    required String title,
-    required Color color,
-    required Widget child,
-  }) {
+      ThemeData theme, {
+        required IconData icon,
+        required String title,
+        required Color color,
+        required Widget child,
+      }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -366,6 +385,7 @@ class ExerciseDetailScreen extends StatelessWidget {
                 label: 'Видео',
                 color: const Color(0xFFE17055),
                 onTap: () => _openYandexVideo(context),
+                onLongPress: () => _openYoutubeVideo(context),
               ),
             ),
             const SizedBox(width: 8),
@@ -390,6 +410,15 @@ class ExerciseDetailScreen extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Text(
+          'Долгое нажатие на «Видео» — поиск на YouTube',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 11,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+          ),
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
@@ -397,18 +426,21 @@ class ExerciseDetailScreen extends StatelessWidget {
   /// ⚠️ Компактная цветная кнопка поиска.
   ///
   /// — каждая своего цвета;
-  /// — FittedBox подгоняет текст, если не влезает.
+  /// — FittedBox подгоняет текст, если не влезает;
+  /// — опциональное долгое нажатие (YouTube для видео).
   Widget _searchChip(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
+      BuildContext context, {
+        required IconData icon,
+        required String label,
+        required Color color,
+        required VoidCallback onTap,
+        VoidCallback? onLongPress,
+      }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),

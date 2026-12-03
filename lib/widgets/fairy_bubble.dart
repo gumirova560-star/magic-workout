@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../data/fairy_mood.dart';
 import '../data/fairy_phrases.dart';
 import '../services/fairy_reaction_service.dart';
 import '../services/database_helper.dart';
+import 'fairy_glow.dart';
 
 class FairyBubble extends StatefulWidget {
   final String screenKey;
@@ -105,57 +105,6 @@ class _FairyBubbleState extends State<FairyBubble> {
     super.dispose();
   }
 
-  // ═══ ИЗМЕНЕНО: контур по силуэту + свечение, как у облачка ═══
-  // Слои снизу вверх:
-  // 1. размытая белая копия — мягкий ореол (аналог BoxShadow у рамки)
-  // 2. N смещённых белых копий — плотный белый контур (аналог Border.all)
-  // 3. сама фея
-  Widget _outlinedSprite(String asset, {
-    required double size,
-    double outlineWidth = 1.5,
-    double glowRadius = 10,
-    int samples = 16,
-  }) {
-    const whiteFilter = ColorFilter.matrix([
-      0, 0, 0, 0, 255, // R → белый
-      0, 0, 0, 0, 255, // G → белый
-      0, 0, 0, 0, 255, // B → белый
-      0, 0, 0, 1, 0,   // альфа сохраняем
-    ]);
-
-    final base = Image.asset(
-      asset,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-    );
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // 1. свечение: размытая белая копия силуэта
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(
-            sigmaX: glowRadius,
-            sigmaY: glowRadius,
-          ),
-          child: ColorFiltered(colorFilter: whiteFilter, child: base),
-        ),
-        // 2. контур: смещённые белые копии по кругу
-        for (int i = 0; i < samples; i++)
-          Transform.translate(
-            offset: Offset(
-              math.cos(2 * math.pi * i / samples) * outlineWidth,
-              math.sin(2 * math.pi * i / samples) * outlineWidth,
-            ),
-            child: ColorFiltered(colorFilter: whiteFilter, child: base),
-          ),
-        // 3. оригинал
-        base,
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!_visible || _text.isEmpty) return const SizedBox.shrink();
@@ -173,8 +122,8 @@ class _FairyBubbleState extends State<FairyBubble> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              constraints: const BoxConstraints(maxWidth: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              constraints: const BoxConstraints(maxWidth: 240),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
@@ -185,48 +134,32 @@ class _FairyBubbleState extends State<FairyBubble> {
                     offset: const Offset(0, 4),
                   ),
                   if (isDark) ...[
-                    const BoxShadow(color: Colors.white, blurRadius: 5, spreadRadius: -2),
                     BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      blurRadius: 10,
-                      spreadRadius: -1,
+                      color: Colors.white.withValues(alpha: 0.7),
+                      blurRadius: 12,
+                      spreadRadius: -2,
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: 0.4),
+                      blurRadius: 20,
+                      spreadRadius: -4,
                     ),
                   ],
                 ],
-                border: isDark
-                    ? Border.all(color: Colors.white, width: 1.5)
-                    : null,
               ),
               child: Text(
                 _text,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
-                  fontSize: 12,
+                  fontSize: 14,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            // 👇 ИЗМЕНЕНО: фея 160 px (было 80), с контуром и свечением
-            // на тёмной теме; на светлой — как раньше
-            if (isDark)
-              _outlinedSprite(
-                _mood.asset,
-                size: 160,
-                outlineWidth: 1.5,
-                glowRadius: 10,
-              )
-            else
-              Image.asset(
-                _mood.asset,
-                width: 160,
-                height: 160,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.auto_awesome,
-                  size: 40,
-                  color: Colors.purple,
-                ),
-              ),
+            GlowingFairy(
+              asset: _mood.asset,
+              size: 160,
+              glowRadius: 10,
+            ),
           ],
         ),
       ),

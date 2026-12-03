@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../data/fairy_mood.dart';
 import '../data/fairy_phrases.dart';
@@ -52,12 +54,8 @@ class _FairyBubbleState extends State<FairyBubble> {
       profileId = FairyReactionService().activeProfileId;
     } catch (_) {}
 
-    // 👇 Забираем отложенное сообщение (например, welcome-бонус после
-    // создания профиля). Оно важнее любой фразы экрана — и если
-    // отложенное есть, случайную фразу не показываем вовсе.
     if (FairyReactionService().takePending(_show)) return;
 
-    // ⚠️ ПРОВЕРКА: Есть ли уже план на экране тренировок
     if (widget.screenKey == 'workout' && profileId != null) {
       final allDays = await DatabaseHelper.instance.getWorkoutDays(
         profileId: profileId,
@@ -81,7 +79,6 @@ class _FairyBubbleState extends State<FairyBubble> {
       _show(selected.text, selected.mood);
     }
   }
-
 
   void _show(String text, FairyMood mood) {
     if (!mounted) return;
@@ -108,11 +105,51 @@ class _FairyBubbleState extends State<FairyBubble> {
     super.dispose();
   }
 
+  // ═══ НОВОЕ: картинка с белым контуром по силуэту ═══
+  // Оригинал обкладывается N смещёнными белыми копиями — вместе
+  // они сливаются в контур толщиной ~outlineWidth. Работает только
+  // на тёмной теме (вызывающая сторона решает, где применять).
+  Widget _outlinedSprite(String asset, {
+    required double size,
+    double outlineWidth = 1.5,
+    int samples = 16,
+  }) {
+    const whiteFilter = ColorFilter.matrix([
+      0, 0, 0, 0, 255, // R → белый
+      0, 0, 0, 0, 255, // G → белый
+      0, 0, 0, 0, 255, // B → белый
+      0, 0, 0, 1, 0,   // альфа сохраняем
+    ]);
+
+    final base = Image.asset(
+      asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (int i = 0; i < samples; i++)
+          Transform.translate(
+            offset: Offset(
+              math.cos(2 * math.pi * i / samples) * outlineWidth,
+              math.sin(2 * math.pi * i / samples) * outlineWidth,
+            ),
+            child: ColorFiltered(colorFilter: whiteFilter, child: base),
+          ),
+        base,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_visible || _text.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final isYoga = widget.screenKey == 'yoga' || _mood == FairyMood.yoga;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Positioned(
       top: isYoga ? null : 100,
@@ -129,15 +166,55 @@ class _FairyBubbleState extends State<FairyBubble> {
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8, offset: const Offset(0, 4))],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                  // 👇 НОВОЕ: светящийся белый контур пузырька (только тёмная тема)
+                  if (isDark) ...[
+                    const BoxShadow(color: Colors.white, blurRadius: 5, spreadRadius: -2),
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      blurRadius: 10,
+                      spreadRadius: -1,
+                    ),
+                  ],
+                ],
+                // 👇 НОВОЕ: белая рамка пузырька (только тёмная тема)
+                border: isDark
+                    ? Border.all(color: Colors.white, width: 1.5)
+                    : null,
               ),
-              child: Text(_text, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 12)),
+              child: Text(
+                _text,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
-            Image.asset(
-              _mood.asset, width: 80, height: 80, fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome, size: 40, color: Colors.purple),
-            ),
+            // 👇 ИЗМЕНЕНО: фея с контуром на тёмной теме, обычная — на светлой
+            if (isDark)
+              _outlinedSprite(
+                _mood.asset,
+                size: 80,
+                outlineWidth: 1.5,
+              )
+            else
+              Image.asset(
+                _mood.asset,
+                width: 80,
+                height: 80,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.auto_awesome,
+                  size: 40,
+                  color: Colors.purple,
+                ),
+              ),
           ],
         ),
       ),

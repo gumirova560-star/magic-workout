@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import '../../models/exercise.dart';
 import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
-import '../../models/workout_template.dart'; // 👈 ДОБАВЛЕН ИМПОРТ
+import '../../models/workout_template.dart';
 import '../../services/database_helper.dart';
 import '../../services/workout_generator.dart';
+import '../../services/energy_service.dart';
+import '../../data/base_exercises.dart';
+
+import 'widgets/exercise_card.dart';
+import 'widgets/set_row.dart';
+import 'workout_complete_screen.dart'; // 👈 ДОБАВЛЕН ИМПОРТ ЭКРАНА ЗАВЕРШЕНИЯ
 
 class CustomWorkoutBuilderScreen extends StatefulWidget {
   final UserProfile profile;
@@ -16,6 +22,7 @@ class CustomWorkoutBuilderScreen extends StatefulWidget {
 
 class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen> {
   final List<Exercise> _selectedExercises = [];
+  final Map<int, List<SetData>> _setsData = {};
   bool _saving = false;
   List<Exercise> _allExercises = [];
   bool _loadingCatalog = true;
@@ -34,29 +41,106 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     });
   }
 
-  // 👇 ОБНОВЛЕННЫЙ МЕТОД СОХРАНЕНИЯ
+  Future<void> _finishWorkout() async {
+    if (_selectedExercises.isEmpty) return;
+
+    // 👇 ПРОВЕРКА: Все ли подходы отмечены галочками?
+    int totalSets = 0;
+    int completedSets = 0;
+    for (final sets in _setsData.values) {
+      totalSets += sets.length;
+      completedSets += sets.where((s) => s.completed).length;
+    }
+
+    if (completedSets < totalSets) {
+      // Показываем диалог, как на обычной тренировке
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Тренировка не завершена'),
+          content: Text('Вы выполнили $completedSets из $totalSets подходов.\n\nВсё равно завершить? Тренировка засчитается, но невыполненные подходы не сохранятся.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Продолжить')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE17055)),
+              child: const Text('Завершить'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    } else {
+      // Если всё отмечено — просто подтверждение
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Завершить тренировку?'),
+          content: const Text('Все отмеченные подходы сохранятся в историю. Тренировка будет засчитана.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B894)),
+              child: const Text('Завершить'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
+    setState(() => _saving = true);
+
+    // Создаем день со статусом 'completed'
+    final newDay = await WorkoutGenerator.createCustomDay(
+      widget.profile,
+      _selectedExercises,
+      _setsData,
+      finishImmediately: true,
+    );
+
+    if (newDay != null && mounted) {
+      // Начисляем энергию
+      await EnergyService.addEnergy(
+        profileId: widget.profile.id!,
+        delta: 20,
+        reason: 'workout_completed',
+        refId: newDay.id,
+      );
+
+      // 👇 ПЕРЕХОДИМ НА ЭКРАН ПОЗДРАВЛЕНИЯ, как при обычной тренировке
+      await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WorkoutCompleteScreen(
+            completedDay: newDay,
+            exercisesCount: _selectedExercises.length,
+            isWeekComplete: false, // Кастомная тренировка не закрывает неделю
+            isCycleComplete: false,
+            userName: widget.profile.name,
+          ),
+        ),
+      );
+    } else if (mounted) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ошибка при завершении')));
+    }
+  }
+
   Future<void> _save() async {
     if (_selectedExercises.isEmpty) return;
 
-    // Спрашиваем у пользователя: начать сейчас или сохранить в шаблоны?
     final action = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Что сделать с тренировкой?'),
-        content: const Text('Вы можете начать её прямо сейчас или сохранить как шаблон для будущих тренировок.'),
+        content: const Text('Вы можете сохранить её как шаблон или запланировать на сегодня.'),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, 'cancel'),
-              child: const Text('Отмена')
-          ),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, 'template'),
-              child: const Text('В шаблоны')
-          ),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, 'day'),
-              child: const Text('Начать сегодня')
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'template'), child: const Text('В шаблоны')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, 'day'), child: const Text('Запланировать')),
         ],
       ),
     );
@@ -66,7 +150,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     setState(() => _saving = true);
 
     if (action == 'template') {
-      // Запрашиваем название шаблона
       final nameController = TextEditingController();
       final name = await showDialog<String>(
         context: context,
@@ -89,7 +172,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
 
       if (name != null && name.trim().isNotEmpty) {
         try {
-          // 1. Создаем сам шаблон
           final template = WorkoutTemplate(
             profileId: widget.profile.id!,
             name: name.trim(),
@@ -100,24 +182,23 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
 
           final templateId = await DatabaseHelper.instance.saveTemplate(template);
 
-          // 2. Сохраняем элементы (упражнения) шаблона
           for (int i = 0; i < _selectedExercises.length; i++) {
             final ex = _selectedExercises[i];
+            final sets = _setsData[ex.id] ?? [];
             final item = TemplateItem(
               templateId: templateId,
               itemType: 'exercise',
               itemId: ex.id!,
-              order: 100 + i,
-              sets: 3,
+              order: i + 1,
+              sets: sets.length,
               reps: '15',
               restSeconds: 60,
-              durationSeconds: 0,
             );
             await DatabaseHelper.instance.addTemplateItem(item);
           }
 
           if (mounted) {
-            Navigator.pop(context); // Закрываем конструктор
+            Navigator.pop(context);
             ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Шаблон успешно сохранен!'), backgroundColor: Colors.green)
             );
@@ -126,7 +207,7 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
           if (mounted) {
             setState(() => _saving = false);
             ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Ошибка сохранения шаблона: $e'), backgroundColor: Colors.red)
+                SnackBar(content: Text('Ошибка сохранения: $e'), backgroundColor: Colors.red)
             );
           }
         }
@@ -134,14 +215,18 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
         setState(() => _saving = false);
       }
     } else if (action == 'day') {
-      // Создаем тренировку на сегодня
-      final newDay = await WorkoutGenerator.createCustomDay(widget.profile, _selectedExercises);
+      final newDay = await WorkoutGenerator.createCustomDay(
+        widget.profile,
+        _selectedExercises,
+        _setsData,
+        finishImmediately: false,
+      );
 
       if (mounted) {
         if (newDay != null) {
-          Navigator.pop(context, newDay); // Возвращаем созданный день на главный экран
+          Navigator.pop(context, newDay);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ошибка при создании тренировки')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ошибка при создании')));
           setState(() => _saving = false);
         }
       }
@@ -196,11 +281,17 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                                 setState(() {
                                   if (isAdded) {
                                     _selectedExercises.removeWhere((e) => e.id == ex.id);
+                                    _setsData.remove(ex.id);
                                   } else {
                                     _selectedExercises.add(ex);
+                                    _setsData[ex.id!] = [
+                                      SetData(reps: 15, completed: false),
+                                      SetData(reps: 15, completed: false),
+                                      SetData(reps: 15, completed: false),
+                                    ];
                                   }
                                 });
-                                setModalState(() {}); // Обновляем галочку в списке
+                                setModalState(() {});
                               },
                             ),
                           );
@@ -217,6 +308,88 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     );
   }
 
+  Widget _buildDraftItem(int index) {
+    final ex = _selectedExercises[index];
+    final sets = _setsData[ex.id] ?? [];
+
+    final dummyItem = WorkoutExercise(
+      id: index,
+      workoutDayId: 0,
+      itemType: 'exercise',
+      itemId: ex.id!,
+      order: index + 1,
+      sets: sets.length,
+      reps: '15',
+      restSeconds: 60,
+    );
+
+    return ExerciseCard(
+      item: dummyItem,
+      ex: ex,
+      index: index + 1,
+      isViewMode: false,
+      started: true,
+      sets: sets,
+      onSetChanged: (setIndex, data) {
+        setState(() {
+          sets[setIndex] = data;
+        });
+      },
+      onSetComplete: () {},
+      allowComplete: true,
+      onAddSet: () {
+        setState(() {
+          sets.add(SetData(reps: 15, completed: false));
+        });
+      },
+      onDeleteSet: (setIndex) {
+        if (sets.length > 1) {
+          setState(() {
+            sets.removeAt(setIndex);
+          });
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Должен остаться хотя бы один подход')));
+        }
+      },
+      onOpenMenu: () {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Удалить упражнение?'),
+            content: Text('Удалить «${ex.name}» из тренировки?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+              TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _selectedExercises.removeAt(index);
+                      _setsData.remove(ex.id);
+                    });
+                  },
+                  child: const Text('Удалить', style: TextStyle(color: Colors.red))
+              ),
+            ],
+          ),
+        );
+      },
+      onQuickReplace: () {},
+      onTryAutoCollapse: (i) {},
+      getBaseZone: getExerciseZone,
+      isBase: isBaseExercise,
+      groupLabel: getZoneLabel,
+      isCardio: isCardioOf,
+      isTimed: (name) => WorkoutGenerator.isTimedExercise(name),
+      weightMode: weightModeFor,
+      parseReps: (s) {
+        final m = RegExp(r'(\d+)').firstMatch(s);
+        return m != null ? int.tryParse(m.group(1)!) : null;
+      },
+      isHome: widget.profile.equipment == 'home',
+      patternOf: (e) => WorkoutGenerator.patternOf(e),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -225,9 +398,16 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
         actions: [
           TextButton(
             onPressed: _selectedExercises.isEmpty || _saving ? null : _save,
+            child: const Text('Сохранить'),
+          ),
+          TextButton(
+            onPressed: _selectedExercises.isEmpty || _saving ? null : _finishWorkout,
             child: _saving
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Сохранить', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                : const Text(
+              'Завершить',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF00B894)),
+            ),
           ),
         ],
       ),
@@ -236,7 +416,7 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.fitness_center, size: 64, color: Colors.grey.withOpacity(0.5)),
+            Icon(Icons.fitness_center, size: 64, color: Colors.grey.withValues(alpha: 0.5)),
             const SizedBox(height: 16),
             const Text('Пока нет упражнений', style: TextStyle(fontSize: 18, color: Colors.grey)),
             const SizedBox(height: 8),
@@ -247,29 +427,15 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
           : ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _selectedExercises.length,
-        itemBuilder: (_, i) {
-          final ex = _selectedExercises[i];
-          return Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                child: Text('${i + 1}', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
-              ),
-              title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(ex.muscleGroups.join(', ')),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: () => setState(() => _selectedExercises.removeAt(i)),
-              ),
-            ),
-          );
-        },
+        itemBuilder: (_, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildDraftItem(i),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loadingCatalog ? null : _showCatalog,
         icon: _loadingCatalog ? const CircularProgressIndicator(color: Colors.white) : const Icon(Icons.add),
-        label: const Text('Добавить из каталога'),
+        label: const Text('Добавить упражнение'),
       ),
     );
   }

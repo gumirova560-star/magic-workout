@@ -5,10 +5,11 @@ import '../models/exercise.dart';
 import '../models/stretch.dart';
 import '../models/user_profile.dart';
 import '../models/workout_day.dart';
+import '../models/workout_template.dart';
 import '../data/base_exercises.dart';
 import 'database_helper.dart';
 import 'week_analyzer.dart';
-import '../models/workout_template.dart';
+import '../screens/workout/widgets/set_row.dart';
 
 class WorkoutGenerator {
 static Random _random = Random();
@@ -337,7 +338,8 @@ if ((profile.equipment == 'gym' || profile.equipment == 'mixed') &&
 _isExcludedForGym(e.name)) return false;
 if (!e.muscleGroups.any((m) => dayPlans[i].contains(m))) return false;
 return true;
-}).toList()..shuffle(_random);
+}).toList()
+..shuffle(_random);
 
 for (final extra in extraCandidates) {
 if (bases.length >= dayMaxBases) break;
@@ -355,6 +357,8 @@ usedFamiliesInMonth.add(familyOf(ex));
 
 monthBases.add(bases);
 }
+
+// ⏸ КОНЕЦ ЧАСТИ 1 / 3 — скажи «дальше» для части 2.
 final createdDays = <WorkoutDay>[];
 
 final List<Set<int>> recentIsolationIds = [];
@@ -519,7 +523,7 @@ final extras = allExercises.where((e) {
 if (strengthList.any((u) => u.id == e.id)) return false;
 if (recentIds.contains(e.id)) return false;
 if (_isCardio(e)) return false;
-if (isBaseExercise(e)) return false; // FIX: Базы не добираем как изоляцию
+if (isBaseExercise(e)) return false;
 if (_isBlocked(e, blocked)) return false;
 if (dayGroups.isNotEmpty &&
 !e.muscleGroups.any((m) => dayGroups.contains(m))) return false;
@@ -941,6 +945,7 @@ if (dayFamiliesForBonus.contains(familyOf(e))) return false;
 if (_isBlocked(e, blocked)) return false;
 return e.muscleGroups.contains(randomZone);
 }).toList();
+
 if (bonusCandidates.isEmpty) {
 usedBonusIds.clear();
 bonusCandidates = allExercises.where((e) {
@@ -1050,8 +1055,12 @@ durationSeconds: stretch.durationSeconds,
 isCoolDown: true,
 ),
 );
-await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(
-workoutExerciseId: stretchExId, order: 1, completed: false));
+await DatabaseHelper.instance.addWorkoutSet(
+WorkoutSet(
+workoutExerciseId: stretchExId,
+order: 1,
+completed: false),
+);
 }
 createdDays.add(day.copyWith(id: dayId));
 
@@ -1073,7 +1082,6 @@ memoryLimit, recentIsolationFamilies.length);
 }
 }
 }
-
 return createdDays;
 }
 
@@ -1221,6 +1229,7 @@ return 'core';
 }
 
 static String patternOf(Exercise e) => _patternOf(e);
+// ⏸ КОНЕЦ ЧАСТИ 2 / 3 — скажи «дальше» для части 3.
   // ═══ РАЗОВАЯ ЗАМЕНА ДНЯ ЗАЛА НА ДОМАШНЮЮ ТРЕНИРОВКУ ═══
   static Future<bool> replaceDayWithHome({
     required WorkoutDay day,
@@ -1740,7 +1749,6 @@ static String patternOf(Exercise e) => _patternOf(e);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    // 👇 ЗАЩИТА: если внеплановая уже есть — ничего не создаем
     final existingToday = await DatabaseHelper.instance.getWorkoutDaysBetween(
       profileId: profile.id!,
       from: today,
@@ -1749,6 +1757,7 @@ static String patternOf(Exercise e) => _patternOf(e);
     if (existingToday.any((d) => d.type == 'extra')) {
       return null;
     }
+
     final maxCycle = await DatabaseHelper.instance.getMaxCycleNumber(profile.id!);
 
     final rawExercises = await DatabaseHelper.instance.getExercises();
@@ -1790,7 +1799,6 @@ static String patternOf(Exercise e) => _patternOf(e);
         daysPerWeek: 1,
       );
     } else {
-      // 1. Подбираем базы (по 1 на каждую фокус-зону)
       final List<Exercise> bases = [];
       for (final zone in focusGroups) {
         if (zone == 'cardio') continue;
@@ -1811,7 +1819,6 @@ static String patternOf(Exercise e) => _patternOf(e);
       }
       selectedExercises.addAll(bases);
 
-      // 2. 👇 НОВОЕ: Добираем изоляцию
       final int targetStrength = _getExerciseCount(profile.sessionMinutes, profile.level);
       final int isoNeeded = targetStrength - bases.length;
 
@@ -1824,8 +1831,8 @@ static String patternOf(Exercise e) => _patternOf(e);
           homeEquipment: profile.homeEquipment,
           level: profile.level,
           limitations: profile.limitations,
-          maxCount: isoNeeded + 2, // Берем с запасом
-          recentDayIds: [], // Для внеплановой не смотрим историю
+          maxCount: isoNeeded + 2,
+          recentDayIds: [],
           repeatWindowSize: 0,
           recentDayFamilies: [],
         );
@@ -1833,7 +1840,6 @@ static String patternOf(Exercise e) => _patternOf(e);
       }
     }
 
-    // 3. 👇 НОВОЕ: Добираем кардио-финишер
     final cardioMode = _computeCardioMode(focusGroups, profile.goal);
     if (cardioMode == 'every_day') {
       final isLoseWeight = profile.goal == 'lose_weight' || profile.goal.contains('weight') || profile.goal.contains('lose');
@@ -1869,7 +1875,6 @@ static String patternOf(Exercise e) => _patternOf(e);
       return null;
     }
 
-    // 4. Запись в базу
     int order = 100;
     for (final ex in selectedExercises) {
       final sets = _getSets(profile.level);
@@ -1893,7 +1898,7 @@ static String patternOf(Exercise e) => _patternOf(e);
           itemType: 'exercise',
           itemId: ex.id!,
           order: order++,
-          sets: isCardio && !isJump ? 1 : sets, // У кардио 1 подход, у остальных как обычно
+          sets: isCardio && !isJump ? 1 : sets,
           reps: repsStr,
           restSeconds: _getRest(profile.goal),
         ),
@@ -1909,7 +1914,6 @@ static String patternOf(Exercise e) => _patternOf(e);
       }
     }
 
-    // 5. Разминка
     final warmup = _pickWarmup(allStretches, focusGroups, 5, limitations: profile.limitations);
     int warmupOrder = 1;
     for (final stretch in warmup) {
@@ -1920,9 +1924,15 @@ static String patternOf(Exercise e) => _patternOf(e);
 
     return day.copyWith(id: dayId);
   }
-  // ═══ СОЗДАНИЕ КАСТОМНОГО ДНЯ ═══
-  static Future<WorkoutDay?> createCustomDay(UserProfile profile, List<Exercise> userExercises) async {
-    if (profile.id == null || userExercises.isEmpty) return null;
+
+  // ═══ СОЗДАНИЕ КАСТОМНОГО ДНЯ (ИЗ КОНСТРУКТОРА) ═══
+  static Future<WorkoutDay?> createCustomDay(
+      UserProfile profile,
+      List<Exercise> exercises,
+      Map<int, List<SetData>> setsData, {
+        bool finishImmediately = false, // 👈 ДОБАВЛЕНО
+      }) async {
+    if (profile.id == null || exercises.isEmpty) return null;
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -1935,16 +1945,38 @@ static String patternOf(Exercise e) => _patternOf(e);
       type: 'custom',
       weekNumber: 1,
       cycleNumber: maxCycle > 0 ? maxCycle : 1,
-      status: 'planned',
+      status: finishImmediately ? 'completed' : 'planned', // 👈 МЕНЯЕМ СТАТУС
+      completedAt: finishImmediately ? DateTime.now() : null, // 👈 СТАВИМ ДАТУ
       durationMinutes: profile.sessionMinutes,
       date: today,
     );
     final dayId = await DatabaseHelper.instance.createWorkoutDay(day);
 
+    // 👇 ДОБАВЛЯЕМ РАЗМИНКУ
+    final focusZones = exercises.expand((e) => e.muscleGroups).toSet().toList();
+    final warmup = _pickWarmup(allStretches, focusZones, 8, limitations: profile.limitations);
+
+    int warmupOrder = 1;
+    for (final stretch in warmup) {
+      final warmupExId = await DatabaseHelper.instance.addWorkoutExercise(
+        WorkoutExercise(
+          workoutDayId: dayId,
+          itemType: 'stretch',
+          itemId: stretch.id!,
+          order: warmupOrder++,
+          durationSeconds: stretch.durationSeconds,
+          isWarmup: true,
+        ),
+      );
+      await DatabaseHelper.instance.addWorkoutSet(
+          WorkoutSet(workoutExerciseId: warmupExId, order: 1, completed: false));
+    }
+
+    // 👇 ДОБАВЛЯЕМ ОСНОВНЫЕ УПРАЖНЕНИЯ С ПОДХОДАМИ ИЗ КОНСТРУКТОРА
     int order = 100;
-    for (final ex in userExercises) {
-      final sets = _getSets(profile.level);
-      final repsStr = '15';
+    for (final ex in exercises) {
+      final sets = setsData[ex.id] ?? [];
+      final setsCount = sets.isNotEmpty ? sets.length : 1;
 
       final weId = await DatabaseHelper.instance.addWorkoutExercise(
         WorkoutExercise(
@@ -1952,38 +1984,49 @@ static String patternOf(Exercise e) => _patternOf(e);
           itemType: 'exercise',
           itemId: ex.id!,
           order: order++,
-          sets: sets,
-          reps: repsStr,
+          sets: setsCount,
+          reps: '15',
           restSeconds: _getRest(profile.goal),
         ),
       );
 
-      final int? plannedReps = _parseReps(repsStr);
-      for (int s = 1; s <= sets; s++) {
+      for (int s = 1; s <= setsCount; s++) {
+        final set = s <= sets.length ? sets[s - 1] : SetData(reps: 15, completed: false);
         await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(
           workoutExerciseId: weId,
           order: s,
-          reps: plannedReps,
-          completed: false,
+          weight: set.weight,
+          reps: set.reps,
+          completed: set.completed,
         ));
       }
     }
 
+    // 👇 ДОБАВЛЯЕМ ЗАМИНКУ
     final coolDown = _pickCoolDown(allStretches, [], 5, limitations: profile.limitations);
     int coolOrder = 1000;
     for (final stretch in coolDown) {
-      await DatabaseHelper.instance.addWorkoutExercise(
-        WorkoutExercise(workoutDayId: dayId, itemType: 'stretch', itemId: stretch.id!, order: coolOrder++, isCoolDown: true, durationSeconds: stretch.durationSeconds),
+      final stretchExId = await DatabaseHelper.instance.addWorkoutExercise(
+        WorkoutExercise(
+            workoutDayId: dayId,
+            itemType: 'stretch',
+            itemId: stretch.id!,
+            order: coolOrder++,
+            isCoolDown: true,
+            durationSeconds: stretch.durationSeconds
+        ),
       );
+      await DatabaseHelper.instance.addWorkoutSet(
+          WorkoutSet(workoutExerciseId: stretchExId, order: 1, completed: false));
     }
 
     return day.copyWith(id: dayId);
   }
+
   // ═══ СОЗДАНИЕ ДНЯ ИЗ ШАБЛОНА ═══
   static Future<WorkoutDay?> createDayFromTemplate(UserProfile profile, WorkoutTemplate template) async {
     if (profile.id == null) return null;
 
-    // Берем элементы шаблона из БД
     final items = await DatabaseHelper.instance.getTemplateItems(template.id!);
     if (items.isEmpty) return null;
 
@@ -2019,7 +2062,6 @@ static String patternOf(Exercise e) => _patternOf(e);
         ),
       );
 
-      // Добавляем подходы только для упражнений (не для растяжек)
       if (item.itemType == 'exercise') {
         for (int s = 1; s <= item.sets; s++) {
           await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(
@@ -2033,6 +2075,7 @@ static String patternOf(Exercise e) => _patternOf(e);
 
     return day.copyWith(id: dayId);
   }
+
   // ═══ ШАБЛОНЫ ДЛЯ ДОМА И ЗАЛА ═══
   static List<List<String>> _createHomePatternTemplates(
       List<String> focus, int days, List<String> limitations,

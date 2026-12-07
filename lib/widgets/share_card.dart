@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 enum ShareCardMode { workout, week, cycle, challenge }
 
+// 👇 Домен для шарящихся карточек — правится в одном месте
+const appDomain = 'magic-workout.ru';
+
 class ShareCard extends StatelessWidget {
   final ShareCardMode mode;
   final String userName; // Оставили для совместимости, но больше не используем в тексте
@@ -328,7 +331,7 @@ class ShareCard extends StatelessWidget {
                           const Text('С верой в тебя,', style: TextStyle(color: Colors.white70, fontSize: 13, fontStyle: FontStyle.italic)),
                           const Text('твоя Фея', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic)),
                           const SizedBox(height: 4),
-                          Text('magic-workout.app', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
+                          Text(appDomain, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)), // 👇 appDomain вместо строки
                         ],
                       ),
                     ),

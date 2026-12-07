@@ -7,7 +7,7 @@ class WorkoutTemplate {
   String? notes;
   DateTime createdAt;
 
-  /// ⚠️ НОВОЕ: 0 — авто-шаблон, 1 — сохранён пользователем.
+  /// 0 — авто-шаблон, 1 — сохранён пользователем.
   bool isCustom;
 
   WorkoutTemplate({
@@ -186,8 +186,7 @@ class TemplateItem {
       isCoolDown: isCoolDown ?? this.isCoolDown,
       replacedByItemId: replacedByItemId ?? this.replacedByItemId,
       replacementReason: replacementReason ?? this.replacementReason,
-      replacementPermanent:
-          replacementPermanent ?? this.replacementPermanent,
+      replacementPermanent: replacementPermanent ?? this.replacementPermanent,
     );
   }
 }

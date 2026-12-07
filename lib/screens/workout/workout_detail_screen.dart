@@ -254,7 +254,6 @@ profileId: widget.profileId, exerciseId: exerciseId, daysLimit: 365,
 Future<int?> _getMaxCompletedReps(int exerciseId, int? cycle) async {
 if (cycle == null) return null;
 
-// 👇 ФИКС: исключаем упражнения на время, чтобы секунды не считались повторами
 final exInfo = await DatabaseHelper.instance.getExerciseById(exerciseId);
 if (exInfo != null && _isTimed(exInfo.name)) return null;
 
@@ -278,12 +277,10 @@ if (best == null || maxR > best) best = maxR;
 }
 }
 }
-// Защита от выбросов (не больше 50)
 return (best != null && best <= 50) ? best : null;
 }
 
 Future<int?> _getMaxCompletedRepsInCycle(int exerciseId, int cycle) async {
-// 👇 ФИКС: исключаем упражнения на время
 final exInfo = await DatabaseHelper.instance.getExerciseById(exerciseId);
 if (exInfo != null && _isTimed(exInfo.name)) return null;
 
@@ -307,7 +304,6 @@ if (best == null || maxR > best) best = maxR;
 }
 }
 }
-// Защита от выбросов (не больше 50)
 return (best != null && best <= 50) ? best : null;
 }
 
@@ -542,224 +538,202 @@ int? targetReps = planMax;
 final isBaseEx = ex != null && isBaseExercise(ex);
 
 if (isBaseEx) {
-  if (baseWeight != null && baseWeight > 0) {
-    if (day.weekNumber == 3 && wasInPrevWeek && !isHomeSession) {
-      targetWeight = baseWeight + step;
-    } else {
-      targetWeight = baseWeight;
-    }
-  }
-
-  if (wasInPrevWeek && prevReps != null) {
-    bool isSuccessful = prevReps >= (effectivePrevTarget - 2);
-
-    if (day.weekNumber == 3 && !isHomeSession) {
-      targetReps = prevReps;
-    } else if (day.weekNumber == 4) {
-      // 👇 ИЗМЕНЕНО (правка 1): разделение дом/зал.
-      // ДОМ: тестовая неделя — рекорд цикла (как было).
-      // ЗАЛ: разгрузка — план генератора (15), рекорд не тянем
-      if (isHomeSession) {
-        final actualReps = await _getMaxCompletedReps(
-            item.replacedByItemId ?? item.itemId, day.cycleNumber);
-        // ФИКС: защита от выбросов
-        targetReps = (actualReps != null && actualReps > 15 && actualReps <= 50)
-            ? actualReps
-            : 15;
-      } else {
-        targetReps = planMax;
-      }
-    } else if (isSuccessful) {
-      targetReps = planMax;
-    } else {
-      targetReps = effectivePrevTarget;
-    }
-  } else {
-    targetReps = planMax;
-  }
+if (baseWeight != null && baseWeight > 0) {
+if (day.weekNumber == 3 && wasInPrevWeek && !isHomeSession) {
+targetWeight = baseWeight + step;
 } else {
-  targetWeight = baseWeight;
-  if (wasInPrevWeek && prevReps != null) {
-    if (day.weekNumber == 3 && !isHomeSession) {
-      targetReps = prevReps;
-    } else if (day.weekNumber == 4) {
-      // 👇 ИЗМЕНЕНО (правка 2): та же развилка дом/зал
-      if (isHomeSession) {
-        final actualReps = await _getMaxCompletedReps(
-            item.replacedByItemId ?? item.itemId, day.cycleNumber);
-        // ФИКС: защита от выбросов
-        targetReps = (actualReps != null && actualReps > 15 && actualReps <= 50)
-            ? actualReps
-            : 15;
-      } else {
-        targetReps = planMax;
-      }
-    } else if (prevReps >= (effectivePrevTarget - 2)) {
-      targetReps = (prevReps > planMax) ? prevReps : planMax;
-    } else {
-      targetReps = effectivePrevTarget;
-    }
-  } else {
-    targetReps = planMax;
-  }
+targetWeight = baseWeight;
+}
 }
 
-// 👇 ИЗМЕНЕНО (правка 3): на разгрузке зала (неделя 4) рекорды
-// цикла не перебивают план. Для дома неделя 4 тестовая —
-// подтяжка остаётся рабочей
+if (wasInPrevWeek && prevReps != null) {
+bool isSuccessful = prevReps >= (effectivePrevTarget - 2);
+
+if (day.weekNumber == 3 && !isHomeSession) {
+targetReps = prevReps;
+} else if (day.weekNumber == 4) {
+if (isHomeSession) {
+final actualReps = await _getMaxCompletedReps(
+item.replacedByItemId ?? item.itemId, day.cycleNumber);
+targetReps = (actualReps != null && actualReps > 15 && actualReps <= 50)
+? actualReps
+: 15;
+} else {
+targetReps = planMax;
+}
+} else if (isSuccessful) {
+targetReps = planMax;
+} else {
+targetReps = effectivePrevTarget;
+}
+} else {
+targetReps = planMax;
+}
+} else {
+targetWeight = baseWeight;
+if (wasInPrevWeek && prevReps != null) {
+if (day.weekNumber == 3 && !isHomeSession) {
+targetReps = prevReps;
+} else if (day.weekNumber == 4) {
+if (isHomeSession) {
+final actualReps = await _getMaxCompletedReps(
+item.replacedByItemId ?? item.itemId, day.cycleNumber);
+targetReps = (actualReps != null && actualReps > 15 && actualReps <= 50)
+? actualReps
+: 15;
+} else {
+targetReps = planMax;
+}
+} else if (prevReps >= (effectivePrevTarget - 2)) {
+targetReps = (prevReps > planMax) ? prevReps : planMax;
+} else {
+targetReps = effectivePrevTarget;
+}
+} else {
+targetReps = planMax;
+}
+}
+
 if (day.weekNumber != null &&
-    day.weekNumber! > 1 &&
-    !(day.weekNumber == 4 && !isHomeSession)) {
-  final isWeighted = baseWeight != null && baseWeight > 0;
-  final cap = isWeighted ? planMax : null;
-  final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
-  if (actualReps != null && actualReps > targetReps && (cap == null || actualReps <= cap)) {
-    targetReps = actualReps;
-  }
+day.weekNumber! > 1 &&
+!(day.weekNumber == 4 && !isHomeSession)) {
+final isWeighted = baseWeight != null && baseWeight > 0;
+final cap = isWeighted ? planMax : null;
+final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
+if (actualReps != null && actualReps > targetReps && (cap == null || actualReps <= cap)) {
+targetReps = actualReps;
+}
 }
 
 if (targetWeight != null) _targetWeights[item.id!] = targetWeight;
 
 for (int i = 0; i < list.length; i++) {
-  list[i] = SetData(weight: targetWeight, reps: targetReps, completed: false);
-  if (ids[i] > 0) {
-    await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
-        id: ids[i], workoutExerciseId: item.id!, order: i + 1, weight: targetWeight, reps: targetReps, completed: false
-    ));
-  }
+list[i] = SetData(weight: targetWeight, reps: targetReps, completed: false);
+if (ids[i] > 0) {
+await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
+id: ids[i], workoutExerciseId: item.id!, order: i + 1, weight: targetWeight, reps: targetReps, completed: false
+));
+}
 }
 }
 
 if (isTimed && !isCardio) {
-  int? prevSeconds;
-  if (_lastRecords.containsKey(item.id!) && _lastRecords[item.id!]!['reps'] != null) {
-    prevSeconds = _lastRecords[item.id!]!['reps'] as int?;
-  }
+int? prevSeconds;
+if (_lastRecords.containsKey(item.id!) && _lastRecords[item.id!]!['reps'] != null) {
+prevSeconds = _lastRecords[item.id!]!['reps'] as int?;
+}
 
-  int? targetSeconds = _parseReps(item.reps);
-  final bool isBaseEx = ex != null && isBaseExercise(ex);
-  if (isBaseEx && prevSeconds != null) {
-    bool isSuccessful = prevSeconds >= (targetSeconds ?? 0);
-    if (day.weekNumber == 1 && prevSeconds >= 100) {
-      // 👇 ИЗМЕНЕНО (правка 4): только дом продолжает с прошлых
-      // секунд. Зал на неделе 1 стартует по волне плана (60),
-      // рекорд прошлого цикла не тянем
-      if (isHomeSession) {
-        targetSeconds = prevSeconds;
-      }
-    } else if (day.weekNumber == 2) {
-      targetSeconds = isSuccessful ? (prevSeconds + 20) : (targetSeconds ?? 80);
-    } else if (day.weekNumber == 3) {
-      targetSeconds = isSuccessful ? (prevSeconds + 20) : (targetSeconds ?? 100);
-    } else if (day.weekNumber == 4) {
-      // 👇 ИЗМЕНЕНО (правка 4): дом — рекорд + 10 (тестовая неделя),
-      // зал — секунды остаются плановыми (60), ничего не делаем
-      if (isHomeSession) {
-        final actualReps = await _getMaxCompletedReps(
-            item.replacedByItemId ?? item.itemId, day.cycleNumber);
-        final plan = targetSeconds ?? 100;
-        targetSeconds = (actualReps != null && actualReps >= plan) ? actualReps + 10 : plan;
-      }
-    }
-  }
+int? targetSeconds = _parseReps(item.reps);
+final bool isBaseEx = ex != null && isBaseExercise(ex);
+if (isBaseEx && prevSeconds != null) {
+bool isSuccessful = prevSeconds >= (targetSeconds ?? 0);
+if (day.weekNumber == 1 && prevSeconds >= 100) {
+if (isHomeSession) {
+targetSeconds = prevSeconds;
+}
+} else if (day.weekNumber == 2) {
+targetSeconds = isSuccessful ? (prevSeconds + 20) : (targetSeconds ?? 80);
+} else if (day.weekNumber == 3) {
+targetSeconds = isSuccessful ? (prevSeconds + 20) : (targetSeconds ?? 100);
+} else if (day.weekNumber == 4) {
+if (isHomeSession) {
+final actualReps = await _getMaxCompletedReps(
+item.replacedByItemId ?? item.itemId, day.cycleNumber);
+final plan = targetSeconds ?? 100;
+targetSeconds = (actualReps != null && actualReps >= plan) ? actualReps + 10 : plan;
+}
+}
+}
 
-  // 👇 ИЗМЕНЕНО (правка 4): разгрузку зала таймеды тоже не перебивают
-  if (day.weekNumber != null &&
-      day.weekNumber! > 1 &&
-      !(day.weekNumber == 4 && !isHomeSession)) {
-    final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
-    if (actualReps != null && actualReps > (targetSeconds ?? 0)) {
-      targetSeconds = actualReps;
-    }
-  }
+if (day.weekNumber != null &&
+day.weekNumber! > 1 &&
+!(day.weekNumber == 4 && !isHomeSession)) {
+final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
+if (actualReps != null && actualReps > (targetSeconds ?? 0)) {
+targetSeconds = actualReps;
+}
+}
 
-  for (int i = 0; i < list.length; i++) {
-    list[i] = SetData(weight: null, reps: targetSeconds, completed: false);
-    if (ids[i] > 0) {
-      await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
-          id: ids[i], workoutExerciseId: item.id!, order: i + 1, weight: null, reps: targetSeconds, completed: false
-      ));
-    }
-  }
+for (int i = 0; i < list.length; i++) {
+list[i] = SetData(weight: null, reps: targetSeconds, completed: false);
+if (ids[i] > 0) {
+await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
+id: ids[i], workoutExerciseId: item.id!, order: i + 1, weight: null, reps: targetSeconds, completed: false
+));
+}
+}
 }
 
 if (day.weekNumber == 1 && needsPulling) {
-  final ex = exMap[item.replacedByItemId ?? item.itemId];
-  final isCardio = ex != null && _isCardio(ex);
-  if (!isCardio && ex != null) {
-    final wMode = weightModeFor(ex);
-    // 👇 ИЗМЕНЕНО (правка 6): повторы нового цикла стартуют с плана (15) —
-    // максимум прошлого цикла больше не протаскиваем (это давало 17).
-    // Вес продолжаем: это база, от которой неделя 3 делает +step
-    final recWeight = (wMode == 0) ? null : (_lastRecords[item.id!]?['weight'] as double?);
+final ex = exMap[item.replacedByItemId ?? item.itemId];
+final isCardio = ex != null && _isCardio(ex);
+if (!isCardio && ex != null) {
+final wMode = weightModeFor(ex);
+final recWeight = (wMode == 0) ? null : (_lastRecords[item.id!]?['weight'] as double?);
 
-    if (recWeight != null) {
-      for (int i = 0; i < list.length; i++) {
-        if (!list[i].completed) {
-          list[i] = SetData(
-              weight: recWeight,
-              reps: list[i].reps,
-              completed: false);
-          if (ids[i] > 0) {
-            await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
-                id: ids[i], workoutExerciseId: item.id!, order: i + 1,
-                weight: recWeight, reps: list[i].reps, completed: false
-            ));
-          }
-        }
-      }
-      _lastRecords[item.id!] = {
-        'weight': recWeight,
-        'reps': list.isNotEmpty ? list.first.reps : null,
-      };
-    }
-  }
+if (recWeight != null) {
+for (int i = 0; i < list.length; i++) {
+if (!list[i].completed) {
+list[i] = SetData(
+weight: recWeight,
+reps: list[i].reps,
+completed: false);
+if (ids[i] > 0) {
+await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
+id: ids[i], workoutExerciseId: item.id!, order: i + 1,
+weight: recWeight, reps: list[i].reps, completed: false
+));
+}
+}
+}
+_lastRecords[item.id!] = {
+'weight': recWeight,
+'reps': list.isNotEmpty ? list.first.reps : null,
+};
+}
+}
 }
 
-// 👇 ИЗМЕНЕНО (правка 5): блок недели 4 теперь только для дома —
-// там он ставит рекорд цикла (тестовая неделя). Для зала план
-// генератора на разгрузке уже 15/60 — не трогаем
 if (day.weekNumber == 4 && !item.isWarmup && !item.isCoolDown && isHomeSession) {
-  final ex4 = exMap[item.replacedByItemId ?? item.itemId];
-  final isCardio4 = ex4 != null && _isCardio(ex4);
-  final isTimed4 = ex4 != null && _isTimed(ex4.name);
-  if (!isCardio4 && !isTimed4) {
-    final planMin = _parseReps(item.reps) ?? 15;
-    final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
-    // ФИКС: защита от выбросов
-    final int target4 = (actualReps != null && actualReps > planMin && actualReps <= 50) ? actualReps : planMin;
-    for (int i = 0; i < list.length; i++) {
-      if (!list[i].completed) {
-        list[i] = SetData(weight: list[i].weight, reps: target4, completed: false);
-        if (ids[i] > 0) {
-          await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
-              id: ids[i], workoutExerciseId: item.id!, order: i + 1,
-              weight: list[i].weight, reps: target4, completed: false
-          ));
-        }
-      }
-    }
-  }
+final ex4 = exMap[item.replacedByItemId ?? item.itemId];
+final isCardio4 = ex4 != null && _isCardio(ex4);
+final isTimed4 = ex4 != null && _isTimed(ex4.name);
+if (!isCardio4 && !isTimed4) {
+final planMin = _parseReps(item.reps) ?? 15;
+final actualReps = await _getMaxCompletedReps(item.replacedByItemId ?? item.itemId, day.cycleNumber);
+final int target4 = (actualReps != null && actualReps > planMin && actualReps <= 50) ? actualReps : planMin;
+for (int i = 0; i < list.length; i++) {
+if (!list[i].completed) {
+list[i] = SetData(weight: list[i].weight, reps: target4, completed: false);
+if (ids[i] > 0) {
+await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(
+id: ids[i], workoutExerciseId: item.id!, order: i + 1,
+weight: list[i].weight, reps: target4, completed: false
+));
+}
+}
+}
+}
 }
 }
 }
 
 if (!_completed) {
-  final int targetSets = item.sets > 0 ? item.sets : 3;
-  if (list.length > targetSets) {
-    for (int i = targetSets; i < list.length; i++) {
-      if (ids[i] > 0) await DatabaseHelper.instance.deleteWorkoutSet(ids[i]);
-    }
-    list = list.sublist(0, targetSets);
-    ids = ids.sublist(0, targetSets);
-  }
-  while (list.length < targetSets && list.length < 10) {
-    final newSetId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(
-        workoutExerciseId: item.id!, order: list.length + 1, weight: null, reps: _parseReps(item.reps), completed: false
-    ));
-    list.add(SetData(reps: _parseReps(item.reps), completed: false));
-    ids.add(newSetId);
-  }
+final int targetSets = item.sets > 0 ? item.sets : 3;
+if (list.length > targetSets) {
+for (int i = targetSets; i < list.length; i++) {
+if (ids[i] > 0) await DatabaseHelper.instance.deleteWorkoutSet(ids[i]);
+}
+list = list.sublist(0, targetSets);
+ids = ids.sublist(0, targetSets);
+}
+while (list.length < targetSets && list.length < 10) {
+final newSetId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(
+workoutExerciseId: item.id!, order: list.length + 1, weight: null, reps: _parseReps(item.reps), completed: false
+));
+list.add(SetData(reps: _parseReps(item.reps), completed: false));
+ids.add(newSetId);
+}
 }
 
 setsData[item.id!] = list;
@@ -772,67 +746,65 @@ _setsData.addAll(setsData);
 _setIds.addAll(setIds);
 
 if (isHomeSession && !_completed && !_hasBlocks) {
-  final dist = _computeBlockDistribution();
-  if (dist.isNotEmpty) {
-    _pendingBlocks.addAll(dist);
-    _hasBlocks = true;
-    _blocksReady = true; // 👈 ДОБАВИТЬ ВОТ ЭТУ СТРОКУ
-  }
+final dist = _computeBlockDistribution();
+if (dist.isNotEmpty) {
+_pendingBlocks.addAll(dist);
+_hasBlocks = true;
+_blocksReady = true;
+}
 }
 } finally {
-  _dayLoadBusy = false;
+_dayLoadBusy = false;
 }
 }
 
 int? _parseReps(String repsStr) {
-  final match = RegExp(r'(\d+)').firstMatch(repsStr);
-  if (match == null) return null;
-  return int.tryParse(match.group(1) ?? '');
+final match = RegExp(r'(\d+)').firstMatch(repsStr);
+if (match == null) return null;
+return int.tryParse(match.group(1) ?? '');
 }
 
 int? _parseMaxReps(String repsStr) {
-  final matches = RegExp(r'(\d+)').allMatches(repsStr);
-  if (matches.isEmpty) return null;
-  final nums = matches.map((m) => int.tryParse(m.group(1) ?? '')).whereType<int>().toList();
-  if (nums.isEmpty) return null;
-  return nums.reduce((a, b) => a > b ? a : b);
+final matches = RegExp(r'(\d+)').allMatches(repsStr);
+if (matches.isEmpty) return null;
+final nums = matches.map((m) => int.tryParse(m.group(1) ?? '')).whereType<int>().toList();
+if (nums.isEmpty) return null;
+return nums.reduce((a, b) => a > b ? a : b);
 }
 
 void _startRestTimer() {
-  _restTimer?.cancel();
-  setState(() {
-    _restTotalTime = _globalRestSeconds;
-    _restTimeLeft = _globalRestSeconds;
-    _isRestTimerRunning = true;
-    _isRestTimerPaused = false;
-  });
-  _restEndsAt = DateTime.now().add(Duration(seconds: _globalRestSeconds));
-  _restTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickRest());
+_restTimer?.cancel();
+setState(() {
+_restTotalTime = _globalRestSeconds;
+_restTimeLeft = _globalRestSeconds;
+_isRestTimerRunning = true;
+_isRestTimerPaused = false;
+});
+_restEndsAt = DateTime.now().add(Duration(seconds: _globalRestSeconds));
+_restTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickRest());
 }
 
 void _stopRestTimer() {
-  _restTimer?.cancel();
-  _restEndsAt = null;
-  if (!mounted) return;
-  setState(() {
-    _isRestTimerRunning = false;
-    _isRestTimerPaused = false;
-  });
+_restTimer?.cancel();
+_restEndsAt = null;
+if (!mounted) return;
+setState(() {
+_isRestTimerRunning = false;
+_isRestTimerPaused = false;
+});
 }
 
 void _togglePauseRestTimer() {
-  setState(() {
-    if (_isRestTimerPaused) {
-      _isRestTimerPaused = false;
-      _restEndsAt = DateTime.now().add(Duration(seconds: _restTimeLeft));
-    } else {
-      _isRestTimerPaused = true;
-      _restEndsAt = null;
-    }
-  });
+setState(() {
+if (_isRestTimerPaused) {
+_isRestTimerPaused = false;
+_restEndsAt = DateTime.now().add(Duration(seconds: _restTimeLeft));
+} else {
+_isRestTimerPaused = true;
+_restEndsAt = null;
 }
-// ⏸ КОНЕЦ ЧАСТИ 1 / 3 — скажи «дальше» для части 2.
-
+});
+}
 Future<void> _showWeekNotification() async {
 final week = _day?.weekNumber;
 if (week == null || week == 1 || _started || _completed) return;
@@ -1563,6 +1535,7 @@ final minutes = DateTime.now().difference(day.startedAt ?? DateTime.now()).inMin
 
 final updated = day.copyWith(status: 'completed', completedAt: DateTime.now(), durationMinutes: minutes > 0 ? minutes : 1, notes: note);
 await DatabaseHelper.instance.updateWorkoutDay(updated);
+_day = updated; // Обновляем стейт, чтобы кнопка сохранения шаблона знала, что день завершен
 if (!mounted) return;
 
 final bool isChallengeDay = updated.weekNumber == 3 &&
@@ -1634,6 +1607,32 @@ Expanded(child: Text('Новое достижение: ${a.title}!', style: cons
 backgroundColor: const Color(0xFF6C5CE7),
 duration: const Duration(seconds: 3),
 ));
+}
+}
+
+// 👇 НОВОЕ: Предлагаем сохранить тренировку в шаблоны
+if (mounted && _items.any((i) => !i.isWarmup && !i.isCoolDown)) {
+final saveTemplate = await showDialog<bool>(
+context: context,
+barrierDismissible: false,
+builder: (ctx) => AlertDialog(
+title: const Row(children: [Icon(Icons.bookmark_add_rounded, color: Color(0xFF6C5CE7)), SizedBox(width: 8), Expanded(child: Text('Отличная работа! 💪'))]),
+content: const Text('Хотите сохранить эту тренировку как шаблон, чтобы быстро возвращаться к ней в будущем?'),
+actions: [
+TextButton(
+onPressed: () => Navigator.pop(ctx, false),
+child: const Text('Нет, спасибо')
+),
+ElevatedButton(
+onPressed: () => Navigator.pop(ctx, true),
+child: const Text('Сохранить')
+),
+],
+),
+);
+
+if (saveTemplate == true && mounted) {
+await _saveAsTemplate(); // Вызываем ваш готовый метод
 }
 }
 
@@ -1755,316 +1754,316 @@ _menuTile(ctx, icon: Icons.delete_outline_rounded, title: 'Удалить из �
 ),
 );
 }
-// ⏸ КОНЕЦ ЧАСТИ 2 / 3 — скажи «дальше» для части 3.
-  Widget _menuTile(BuildContext ctx, {required IconData icon, required String title, required Color color, required VoidCallback onTap}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.1))),
-          leading: Icon(icon, color: color),
-          title: Text(title),
-          onTap: onTap,
-        ),
-      ),
-    );
-  }
 
-  Future<void> _replaceExercise(WorkoutExercise item, Exercise original) async {
-    final reason = await showModalBottomSheet<String>(context: context, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder: (ctx) => _buildReasonSheet(ctx));
-    if (reason == null) return;
+Widget _menuTile(BuildContext ctx, {required IconData icon, required String title, required Color color, required VoidCallback onTap}) {
+return Padding(
+padding: const EdgeInsets.only(bottom: 8),
+child: Material(
+color: Colors.transparent,
+child: ListTile(
+shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.1))),
+leading: Icon(icon, color: color),
+title: Text(title),
+onTap: onTap,
+),
+),
+);
+}
 
-    final isBase = isBaseExercise(original);
+Future<void> _replaceExercise(WorkoutExercise item, Exercise original) async {
+final reason = await showModalBottomSheet<String>(context: context, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder: (ctx) => _buildReasonSheet(ctx));
+if (reason == null) return;
 
-    final result = await Navigator.push<Map<String, dynamic>>(context, MaterialPageRoute(builder: (_) => ReplaceExerciseScreen(
-      original: original,
-      reasonCode: reason,
-      allowPermanent: isBase,
-      limitations: _profile?.limitations ?? const [],
-    )));
-    if (result == null) return;
+final isBase = isBaseExercise(original);
 
-    _applyReplacement(item, original, result);
-  }
+final result = await Navigator.push<Map<String, dynamic>>(context, MaterialPageRoute(builder: (_) => ReplaceExerciseScreen(
+original: original,
+reasonCode: reason,
+allowPermanent: isBase,
+limitations: _profile?.limitations ?? const [],
+)));
+if (result == null) return;
 
-  Future<void> _quickReplaceExercise(WorkoutExercise item, Exercise original) async {
-    final isBase = isBaseExercise(original);
+_applyReplacement(item, original, result);
+}
 
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReplaceExerciseScreen(
-          original: original,
-          reasonCode: null,
-          allowPermanent: isBase,
-          limitations: _profile?.limitations ?? const [],
-        ),
-      ),
-    );
-    if (result == null) return;
+Future<void> _quickReplaceExercise(WorkoutExercise item, Exercise original) async {
+final isBase = isBaseExercise(original);
 
-    _applyReplacement(item, original, result);
-  }
+final result = await Navigator.push<Map<String, dynamic>>(
+context,
+MaterialPageRoute(
+builder: (_) => ReplaceExerciseScreen(
+original: original,
+reasonCode: null,
+allowPermanent: isBase,
+limitations: _profile?.limitations ?? const [],
+),
+),
+);
+if (result == null) return;
 
-  void _applyReplacement(WorkoutExercise item, Exercise original, Map<String, dynamic> result) async {
-    final newExercise = result['newExercise'] as Exercise;
-    final permanent = result['permanent'] as bool;
-    final reasonCode = result['reason'] as String? ?? 'other';
+_applyReplacement(item, original, result);
+}
 
-    final isAlreadyInWorkout = _items.any((i) =>
-    i.id != item.id &&
-        (i.replacedByItemId ?? i.itemId) == newExercise.id);
+void _applyReplacement(WorkoutExercise item, Exercise original, Map<String, dynamic> result) async {
+final newExercise = result['newExercise'] as Exercise;
+final permanent = result['permanent'] as bool;
+final reasonCode = result['reason'] as String? ?? 'other';
 
-    if (isAlreadyInWorkout) {
-      _showMessage('Упражнение «${newExercise.name}» уже есть в этой тренировке!');
-      return;
-    }
+final isAlreadyInWorkout = _items.any((i) =>
+i.id != item.id &&
+(i.replacedByItemId ?? i.itemId) == newExercise.id);
 
-    setState(() {
-      _exerciseMap[newExercise.id!] = newExercise;
-      final idx = _items.indexOf(item);
-      if (idx >= 0) {
-        _items[idx] = item.copyWith(
-          itemId: newExercise.id!,
-          replacedByItemId: newExercise.id,
-          replacementReason: reasonCode,
-          replacementPermanent: permanent,
-        );
-        if (item.id != null) {
-          final defaultReps = _parseReps(_items[idx].reps);
-          _setsData[item.id!] = List.generate(_items[idx].sets, (_) => SetData(reps: defaultReps, completed: false));
-          _setIds[item.id!] = List.generate(_items[idx].sets, (_) => 0);
-        }
-      }
-    });
+if (isAlreadyInWorkout) {
+_showMessage('Упражнение «${newExercise.name}» уже есть в этой тренировке!');
+return;
+}
 
-    if (permanent && _day?.weekNumber != null) {
-      await DatabaseHelper.instance.replaceExerciseInMonth(
-        profileId: widget.profileId,
-        oldItemId: original.id!,
-        newItemId: newExercise.id!,
-        reason: reasonCode,
-        permanent: true,
-      );
-      _showMessage('Заменено на «${newExercise.name}» во всем месяце');
-    } else {
-      if (item.id != null) {
-        final updatedItem = _items.firstWhere((i) => i.id == item.id);
-        await DatabaseHelper.instance.updateWorkoutExercise(updatedItem);
-      }
-      _showMessage('Заменено на «${newExercise.name}»');
-    }
-  }
+setState(() {
+_exerciseMap[newExercise.id!] = newExercise;
+final idx = _items.indexOf(item);
+if (idx >= 0) {
+_items[idx] = item.copyWith(
+itemId: newExercise.id!,
+replacedByItemId: newExercise.id,
+replacementReason: reasonCode,
+replacementPermanent: permanent,
+);
+if (item.id != null) {
+final defaultReps = _parseReps(_items[idx].reps);
+_setsData[item.id!] = List.generate(_items[idx].sets, (_) => SetData(reps: defaultReps, completed: false));
+_setIds[item.id!] = List.generate(_items[idx].sets, (_) => 0);
+}
+}
+});
 
-  Widget _buildReasonSheet(BuildContext ctx) {
-    final theme = Theme.of(ctx);
-    final reasons = [
-      ('no_equipment', 'Нет оборудования', Icons.block_rounded, theme.colorScheme.error),
-      ('too_hard', 'Слишком тяжело', Icons.trending_down_rounded, const Color(0xFFE17055)),
-      ('too_easy', 'Слишком легко', Icons.trending_up_rounded, const Color(0xFF00B894)),
-      ('dislike', 'Не нравится', Icons.thumb_down_rounded, const Color(0xFFFDCB6E)),
-      ('other', 'Другое (вручную)', Icons.search_rounded, theme.colorScheme.primary)
-    ];
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: theme.colorScheme.onSurface.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 16),
-          Text('Почему заменить?', style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text('Приложение подберёт замену с учётом причины', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)), textAlign: TextAlign.center),
-          const SizedBox(height: 20),
-          ...reasons.map((r) {
-            final (code, label, icon, color) = r;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.1))),
-                  leading: Icon(icon, color: color),
-                  title: Text(label),
-                  onTap: () => Navigator.pop(ctx, code),
-                ),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
+if (permanent && _day?.weekNumber != null) {
+await DatabaseHelper.instance.replaceExerciseInMonth(
+profileId: widget.profileId,
+oldItemId: original.id!,
+newItemId: newExercise.id!,
+reason: reasonCode,
+permanent: true,
+);
+_showMessage('Заменено на «${newExercise.name}» во всем месяце');
+} else {
+if (item.id != null) {
+final updatedItem = _items.firstWhere((i) => i.id == item.id);
+await DatabaseHelper.instance.updateWorkoutExercise(updatedItem);
+}
+_showMessage('Заменено на «${newExercise.name}»');
+}
+}
 
-  Future<void> _editExerciseParams(WorkoutExercise item) async {
-    final setsController = TextEditingController(text: '${item.sets}');
-    final repsController = TextEditingController(text: item.reps);
-    final restController = TextEditingController(text: '${item.restSeconds}');
-    final isTimed = _isTimed(_exerciseMap[item.replacedByItemId ?? item.itemId]?.name ?? '');
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Изменить параметры'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: setsController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Подходы', prefixIcon: Icon(Icons.repeat_rounded))),
-            const SizedBox(height: 12),
-            TextField(controller: repsController, decoration: InputDecoration(labelText: isTimed ? 'Время (например, 60 сек)' : 'Повторения (например, 10-12)', prefixIcon: const Icon(Icons.numbers_rounded))),
-            const SizedBox(height: 12),
-            TextField(controller: restController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Отдых (сек)', prefixIcon: Icon(Icons.timer_rounded))),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Сохранить'))
-        ],
-      ),
-    );
-    if (result != true) return;
-    final newSets = int.tryParse(setsController.text) ?? item.sets;
-    final newReps = repsController.text.trim().isEmpty ? item.reps : repsController.text.trim();
-    final newRest = int.tryParse(restController.text) ?? item.restSeconds;
-    final defaultReps = _parseReps(newReps);
-    setState(() {
-      final idx = _items.indexOf(item);
-      if (idx >= 0) _items[idx] = item.copyWith(sets: newSets, reps: newReps, restSeconds: newRest);
-      if (item.id != null) {
-        _setsData[item.id!] = List.generate(newSets, (_) => SetData(reps: defaultReps));
-        _setIds[item.id!] = List.generate(newSets, (_) => 0);
-      }
-    });
-    _showMessage('Параметры обновлены');
-  }
+Widget _buildReasonSheet(BuildContext ctx) {
+final theme = Theme.of(ctx);
+final reasons = [
+('no_equipment', 'Нет оборудования', Icons.block_rounded, theme.colorScheme.error),
+('too_hard', 'Слишком тяжело', Icons.trending_down_rounded, const Color(0xFFE17055)),
+('too_easy', 'Слишком легко', Icons.trending_up_rounded, const Color(0xFF00B894)),
+('dislike', 'Не нравится', Icons.thumb_down_rounded, const Color(0xFFFDCB6E)),
+('other', 'Другое (вручную)', Icons.search_rounded, theme.colorScheme.primary)
+];
+return Padding(
+padding: const EdgeInsets.all(20),
+child: Column(
+mainAxisSize: MainAxisSize.min,
+crossAxisAlignment: CrossAxisAlignment.stretch,
+children: [
+Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: theme.colorScheme.onSurface.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(2)))),
+const SizedBox(height: 16),
+Text('Почему заменить?', style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
+const SizedBox(height: 8),
+Text('Приложение подберёт замену с учётом причины', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)), textAlign: TextAlign.center),
+const SizedBox(height: 20),
+...reasons.map((r) {
+final (code, label, icon, color) = r;
+return Padding(
+padding: const EdgeInsets.only(bottom: 8),
+child: Material(
+color: Colors.transparent,
+child: ListTile(
+shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.1))),
+leading: Icon(icon, color: color),
+title: Text(label),
+onTap: () => Navigator.pop(ctx, code),
+),
+),
+);
+}),
+],
+),
+);
+}
 
-  Future<void> _addSetToExercise(WorkoutExercise item) async {
-    if (item.id == null || !_started || _isViewMode) return;
-    final sets = _setsData[item.id!];
-    final ids = _setIds[item.id!];
-    if (sets == null || ids == null) return;
-    final newOrder = sets.length + 1;
-    final defaultReps = _parseReps(item.reps);
-    final newSetId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: item.id!, order: newOrder, reps: defaultReps, completed: false));
-    if (!mounted) return;
-    setState(() {
-      sets.add(SetData(reps: defaultReps, completed: false));
-      ids.add(newSetId);
-    });
-  }
+Future<void> _editExerciseParams(WorkoutExercise item) async {
+final setsController = TextEditingController(text: '${item.sets}');
+final repsController = TextEditingController(text: item.reps);
+final restController = TextEditingController(text: '${item.restSeconds}');
+final isTimed = _isTimed(_exerciseMap[item.replacedByItemId ?? item.itemId]?.name ?? '');
+final result = await showDialog<bool>(
+context: context,
+builder: (ctx) => AlertDialog(
+title: const Text('Изменить параметры'),
+content: Column(
+mainAxisSize: MainAxisSize.min,
+children: [
+TextField(controller: setsController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Подходы', prefixIcon: Icon(Icons.repeat_rounded))),
+const SizedBox(height: 12),
+TextField(controller: repsController, decoration: InputDecoration(labelText: isTimed ? 'Время (например, 60 сек)' : 'Повторения (например, 10-12)', prefixIcon: const Icon(Icons.numbers_rounded))),
+const SizedBox(height: 12),
+TextField(controller: restController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Отдых (сек)', prefixIcon: Icon(Icons.timer_rounded))),
+],
+),
+actions: [
+TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Сохранить'))
+],
+),
+);
+if (result != true) return;
+final newSets = int.tryParse(setsController.text) ?? item.sets;
+final newReps = repsController.text.trim().isEmpty ? item.reps : repsController.text.trim();
+final newRest = int.tryParse(restController.text) ?? item.restSeconds;
+final defaultReps = _parseReps(newReps);
+setState(() {
+final idx = _items.indexOf(item);
+if (idx >= 0) _items[idx] = item.copyWith(sets: newSets, reps: newReps, restSeconds: newRest);
+if (item.id != null) {
+_setsData[item.id!] = List.generate(newSets, (_) => SetData(reps: defaultReps));
+_setIds[item.id!] = List.generate(newSets, (_) => 0);
+}
+});
+_showMessage('Параметры обновлены');
+}
 
-  Future<void> _deleteSetFromExercise(WorkoutExercise item, int index) async {
-    if (item.id == null || _isViewMode) return;
-    final sets = _setsData[item.id!];
-    final ids = _setIds[item.id!];
-    if (sets == null || ids == null || index < 0 || index >= sets.length) return;
-    if (sets.length <= 1) {
-      _showMessage('Нельзя удалить последний подход');
-      return;
-    }
-    final setId = ids[index];
-    if (setId > 0) await DatabaseHelper.instance.deleteWorkoutSet(setId);
-    if (!mounted) return;
-    setState(() {
-      sets.removeAt(index);
-      ids.removeAt(index);
-    });
-    _showMessage('Подход удалён');
-  }
+Future<void> _addSetToExercise(WorkoutExercise item) async {
+if (item.id == null || !_started || _isViewMode) return;
+final sets = _setsData[item.id!];
+final ids = _setIds[item.id!];
+if (sets == null || ids == null) return;
+final newOrder = sets.length + 1;
+final defaultReps = _parseReps(item.reps);
+final newSetId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: item.id!, order: newOrder, reps: defaultReps, completed: false));
+if (!mounted) return;
+setState(() {
+sets.add(SetData(reps: defaultReps, completed: false));
+ids.add(newSetId);
+});
+}
 
-  Future<void> _deleteExercise(WorkoutExercise item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Удалить упражнение?'),
-        content: const Text('Упражнение будет удалено из этой тренировки.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Удалить', style: TextStyle(color: Colors.red)))
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    setState(() {
-      _items.remove(item);
-      _setsData.remove(item.id);
-      _setIds.remove(item.id);
-    });
-    _showMessage('Упражнение удалено');
-  }
+Future<void> _deleteSetFromExercise(WorkoutExercise item, int index) async {
+if (item.id == null || _isViewMode) return;
+final sets = _setsData[item.id!];
+final ids = _setIds[item.id!];
+if (sets == null || ids == null || index < 0 || index >= sets.length) return;
+if (sets.length <= 1) {
+_showMessage('Нельзя удалить последний подход');
+return;
+}
+final setId = ids[index];
+if (setId > 0) await DatabaseHelper.instance.deleteWorkoutSet(setId);
+if (!mounted) return;
+setState(() {
+sets.removeAt(index);
+ids.removeAt(index);
+});
+_showMessage('Подход удалён');
+}
 
-  Future<void> _startStretchTimer(WorkoutExercise item, Stretch st) async {
-    if (_isViewMode || !_started || item.id == null) return;
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _StretchTimerDialog(name: st.name, totalSeconds: st.durationSeconds, bothSides: st.bothSides),
-    );
-    if (result != true || !mounted) return;
-    final ids = _setIds[item.id!];
-    if (ids != null && ids.isNotEmpty) {
-      if (ids.first == 0) {
-        final newId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: item.id!, order: 1, completed: true));
-        if (mounted) setState(() => ids[0] = newId);
-      } else {
-        await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(id: ids.first, workoutExerciseId: item.id!, order: 1, completed: true));
-      }
-    }
-    setState(() => _setsData[item.id!] = [SetData(completed: true)]);
-    _showMessage('Заминка выполнена ✓');
-  }
+Future<void> _deleteExercise(WorkoutExercise item) async {
+final confirmed = await showDialog<bool>(
+context: context,
+builder: (ctx) => AlertDialog(
+title: const Text('Удалить упражнение?'),
+content: const Text('Упражнение будет удалено из этой тренировки.'),
+actions: [
+TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Удалить', style: TextStyle(color: Colors.red)))
+],
+),
+);
+if (confirmed != true) return;
+setState(() {
+_items.remove(item);
+_setsData.remove(item.id);
+_setIds.remove(item.id);
+});
+_showMessage('Упражнение удалено');
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_title),
-        actions: [
-          IconButton(icon: const Icon(Icons.timer_rounded), tooltip: 'Время отдыха', onPressed: _started ? _showRestTimePicker : null),
-          if (_started) IconButton(tooltip: _hasBlocks ? 'Убрать блоки' : 'Сформировать блоки', onPressed: _isViewMode || _day?.type == 'challenge' ? null : _toggleBlocks, icon: Icon(_hasBlocks ? Icons.grid_off_rounded : Icons.grid_view_rounded, color: _hasBlocks ? Theme.of(context).colorScheme.primary : null)),
-          if (_isInProgressMode) TextButton.icon(onPressed: _finishWorkout, icon: const Icon(Icons.check_rounded), label: const Text('Завершить')),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(children: [
-        if (_isRestTimerRunning) _buildTopRestTimer(context),
-        Expanded(child: _buildContent(context))
-      ]),
-    );
-  }
+Future<void> _startStretchTimer(WorkoutExercise item, Stretch st) async {
+if (_isViewMode || !_started || item.id == null) return;
+final result = await showDialog<bool>(
+context: context,
+barrierDismissible: false,
+builder: (ctx) => _StretchTimerDialog(name: st.name, totalSeconds: st.durationSeconds, bothSides: st.bothSides),
+);
+if (result != true || !mounted) return;
+final ids = _setIds[item.id!];
+if (ids != null && ids.isNotEmpty) {
+if (ids.first == 0) {
+final newId = await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: item.id!, order: 1, completed: true));
+if (mounted) setState(() => ids[0] = newId);
+} else {
+await DatabaseHelper.instance.updateWorkoutSet(WorkoutSet(id: ids.first, workoutExerciseId: item.id!, order: 1, completed: true));
+}
+}
+setState(() => _setsData[item.id!] = [SetData(completed: true)]);
+_showMessage('Заминка выполнена ✓');
+}
 
-  Widget _buildTopRestTimer(BuildContext context) {
-    final theme = Theme.of(context);
-    final progress = _restTotalTime > 0 ? _restTimeLeft / _restTotalTime : 0.0;
-    final minutes = (_restTimeLeft / 60).floor();
-    final seconds = _restTimeLeft % 60;
-    final timeStr = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: _isRestTimerPaused ? const Color(0xFFFDCB6E) : theme.colorScheme.primary,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8, offset: const Offset(0, 4))],
-      ),
-      child: Column(children: [
-        Row(children: [
-          Icon(_isRestTimerPaused ? Icons.pause_circle_filled_rounded : Icons.timer_rounded, color: Colors.white, size: 28),
-          const SizedBox(width: 12),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_isRestTimerPaused ? 'Пауза' : 'Отдых', style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
-            Text(timeStr, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))
-          ]),
-          const Spacer(),
-          IconButton(icon: Icon(_isRestTimerPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: Colors.white), onPressed: _togglePauseRestTimer),
-          TextButton(onPressed: _stopRestTimer, style: TextButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.2), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: const Text('Пропустить', style: TextStyle(fontWeight: FontWeight.w700))),
-        ]),
-        const SizedBox(height: 10),
-        ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress, minHeight: 4, backgroundColor: Colors.white.withValues(alpha: 0.3), valueColor: const AlwaysStoppedAnimation<Color>(Colors.white))),
-      ]),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+return Scaffold(
+appBar: AppBar(
+title: Text(_title),
+actions: [
+IconButton(icon: const Icon(Icons.timer_rounded), tooltip: 'Время отдыха', onPressed: _started ? _showRestTimePicker : null),
+if (_started) IconButton(tooltip: _hasBlocks ? 'Убрать блоки' : 'Сформировать блоки', onPressed: _isViewMode || _day?.type == 'challenge' ? null : _toggleBlocks, icon: Icon(_hasBlocks ? Icons.grid_off_rounded : Icons.grid_view_rounded, color: _hasBlocks ? Theme.of(context).colorScheme.primary : null)),
+if (_isInProgressMode) TextButton.icon(onPressed: _finishWorkout, icon: const Icon(Icons.check_rounded), label: const Text('Завершить')),
+],
+),
+body: _loading
+? const Center(child: CircularProgressIndicator())
+: Column(children: [
+if (_isRestTimerRunning) _buildTopRestTimer(context),
+Expanded(child: _buildContent(context))
+]),
+);
+}
 
+Widget _buildTopRestTimer(BuildContext context) {
+final theme = Theme.of(context);
+final progress = _restTotalTime > 0 ? _restTimeLeft / _restTotalTime : 0.0;
+final minutes = (_restTimeLeft / 60).floor();
+final seconds = _restTimeLeft % 60;
+final timeStr = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+return Container(
+padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+decoration: BoxDecoration(
+color: _isRestTimerPaused ? const Color(0xFFFDCB6E) : theme.colorScheme.primary,
+boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8, offset: const Offset(0, 4))],
+),
+child: Column(children: [
+Row(children: [
+Icon(_isRestTimerPaused ? Icons.pause_circle_filled_rounded : Icons.timer_rounded, color: Colors.white, size: 28),
+const SizedBox(width: 12),
+Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+Text(_isRestTimerPaused ? 'Пауза' : 'Отдых', style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
+Text(timeStr, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))
+]),
+const Spacer(),
+IconButton(icon: Icon(_isRestTimerPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: Colors.white), onPressed: _togglePauseRestTimer),
+TextButton(onPressed: _stopRestTimer, style: TextButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.2), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: const Text('Пропустить', style: TextStyle(fontWeight: FontWeight.w700))),
+]),
+const SizedBox(height: 10),
+ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress, minHeight: 4, backgroundColor: Colors.white.withValues(alpha: 0.3), valueColor: const AlwaysStoppedAnimation<Color>(Colors.white))),
+]),
+);
+}
+// ═══ КОНЕЦ ЧАСТИ 2 ═══
   Widget _buildContent(BuildContext context) {
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -2541,6 +2540,7 @@ _menuTile(ctx, icon: Icons.delete_outline_rounded, title: 'Удалить из �
     Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
     Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11))
   ]));
+
   Widget _infoDivider() => Container(width: 1, height: 40, color: Colors.white.withValues(alpha: 0.2));
 
   void _showRestTimePicker() {

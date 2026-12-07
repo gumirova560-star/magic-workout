@@ -1,4 +1,3 @@
-// 👇 ИЗМЕНЕНО: добавлены dart:convert и dart:io — нужны мини-аватару в шапке
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,19 +8,19 @@ import '../../data/base_exercises.dart';
 import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
 import '../../models/exercise.dart';
+import '../../models/workout_template.dart';
 import '../../services/database_helper.dart';
-import '../../services/workout_generator.dart' hide DatabaseHelper;
+import '../../services/workout_generator.dart';
 import '../../services/week_analyzer.dart';
 import '../../services/fairy_reaction_service.dart';
 import '../../services/fairy_stats_service.dart';
-// 👇 ИЗМЕНЕНО: убраны импорты, ушедшие в HeaderActionsRow
-// (main.dart show preloadedImages, energy_badge, garden_screen, trainer_screen)
 import '../yoga/yoga_screen.dart';
-import '../profiles/profiles_screen.dart'; // 👇 НОВОЕ: мини-аватар → профиль
+import '../profiles/profiles_screen.dart';
 import 'workout_detail_screen.dart';
 import 'challenge_dice_screen.dart';
+import 'custom_workout_builder_screen.dart';
 import '../../widgets/daily_challenge_card.dart';
-import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
+import '../../widgets/header_actions_row.dart';
 import '../../services/energy_service.dart';
 
 class WorkoutScreen extends StatefulWidget {
@@ -44,8 +43,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   int _currentWeekWorkouts = 0;
   int _currentWeekMinutes = 0;
 
-  // 👇 Гендер и имя для фраз Феи
-  String get _name => _activeProfile?.name ?? 'друг';
   bool get _isMale => _activeProfile?.gender == 'male';
   String get _ready => _isMale ? 'Готов' : 'Готова';
   String get _tired => _isMale ? 'Устал' : 'Устала';
@@ -54,12 +51,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   void initState() {
     super.initState();
     _loadData();
-    _precacheGardenImages(); // 👈 ПРЕДЗАГРУЗКА КАРТИНОК САДА
+    _precacheGardenImages();
     FairyReactionService().addProfileListener(_onProfileChanged);
     FairyReactionService().addWorkoutListener(_onWorkoutCompleted);
   }
 
-  // 👇 МЕТОД ДЛЯ ПРЕДЗАГРУЗКИ
   void _precacheGardenImages() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -81,7 +77,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     super.dispose();
   }
 
-  // ═══ 👈 ИЗМЕНЕНО: trainingWeekdays участвует в хеше профиля ═══
   String _computeProfileHash(UserProfile p) {
     return [
       p.gender, p.age, p.height, p.weight, p.level, p.goal, p.equipment,
@@ -134,7 +129,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
     if (profiles.isNotEmpty) {
       final active = profiles.first;
-      // 👇 ЕЖЕДНЕВНЫЙ ВХОД: +5⚡ один раз в календарный день.
       if (active.id != null) {
         await EnergyService.grantDailyLogin(active.id!);
       }
@@ -194,10 +188,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         _loading = false;
       });
 
-      // 👇 ИЗМЕНЕНО: вместо holdScreenPhrases() и баннера — нативный диалог.
-      // 👇 НОВОЕ: предложение обновить план — только когда план есть.
-      // Без плана менять нечего: молча фиксируем текущий хеш,
-      // чтобы диалог не выскакивал перед первым созданием.
       final shouldAsk = await _shouldSuggestPlanUpdate(active);
       await FairyReactionService().setActiveProfile(active.id, active.name, gender: active.gender);
 
@@ -225,8 +215,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       await FairyReactionService().setActiveProfile(null, null);
     }
   }
-// 👇 ИЗМЕНЕНО: фея слева от текста, диалог центрирован,
-// кнопки на всю ширину (стиль остальных диалогов феи)
+
   Future<void> _showProfileChangedDialog(UserProfile profile) async {
     final changed = _isMale ? 'изменил' : 'изменила';
     final update = await showDialog<bool>(
@@ -257,8 +246,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Ты $changed профиль. '
-                          'Не забудь обновить план под новые настройки',
+                      'Ты $changed профиль. Не забудь обновить план под новые настройки',
                       style: const TextStyle(fontSize: 15, color: Colors.grey),
                     ),
                   ),
@@ -299,14 +287,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
-
-  // ═══ НОВОЕ: считаем РЕАЛЬНО завершённые циклы ═══
   Future<int> _countCompletedCycles(int profileId, int daysPerWeek) async {
     try {
-      final days = await DatabaseHelper.instance.getWorkoutDays(
-        profileId: profileId,
-        limit: 500,
-      );
+      final days = await DatabaseHelper.instance.getWorkoutDays(profileId: profileId, limit: 500);
       final Map<int, List<WorkoutDay>> byCycle = {};
       for (final d in days) {
         final c = d.cycleNumber;
@@ -316,9 +299,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       final int fullCycleSize = daysPerWeek * 4;
       int completed = 0;
       byCycle.forEach((cycle, list) {
-        if (list.isNotEmpty &&
-            list.length >= fullCycleSize &&
-            list.every((d) => d.status == 'completed')) {
+        if (list.isNotEmpty && list.length >= fullCycleSize && list.every((d) => d.status == 'completed')) {
           completed++;
         }
       });
@@ -328,18 +309,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
-  // ═══ ИЗМЕНЕНО: для дома — повышение уровня, для зала — ротация баз.
-  // Триггеры FairyReactionService убраны: диалоги самодостаточны. ═══
   Future<void> _generatePlan({bool isUpdate = false}) async {
     if (_activeProfile == null) { _showMessage('Сначала создайте профиль'); return; }
 
     bool levelUpgraded = false;
-
     final maxCycle = await DatabaseHelper.instance.getMaxCycleNumber(_activeProfile!.id!);
-    final completedCycles = await _countCompletedCycles(
-      _activeProfile!.id!,
-      _activeProfile!.daysPerWeek,
-    );
+    final completedCycles = await _countCompletedCycles(_activeProfile!.id!, _activeProfile!.daysPerWeek);
+
     if (completedCycles >= 2 && completedCycles % 2 == 0) {
       final prefs = await SharedPreferences.getInstance();
       final key = 'base_update_asked_${_activeProfile!.id}_cc$completedCycles';
@@ -355,15 +331,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             : null;
 
         if (nextLevel != null) {
-          // 👇 ДОМ: предложение повышения уровня
           final String levelLabel = nextLevel == 'intermediate' ? 'Средний' : 'Опытный';
           final String dialogText = nextLevel == 'intermediate'
-              ? 'Ты стабильно занимаешься уже 2 месяца — время усложнить тренировки! '
-              'Перейти на уровень «Средний»? Появятся новые упражнения, '
-              'больше подходов и выше нагрузка.'
-              : 'Ты отлично держишь темп уже 4 месяца! Перейти на уровень '
-              '«Опытный»? Тренировки станут заметно сложнее — новые упражнения, '
-              'больше подходов и меньше отдыха.';
+              ? 'Ты стабильно занимаешься уже 2 месяца — время усложнить тренировки! Перейти на уровень «Средний»? Появятся новые упражнения, больше подходов и выше нагрузка.'
+              : 'Ты отлично держишь темп уже 4 месяца! Перейти на уровень «Опытный»? Тренировки станут заметно сложнее — новые упражнения, больше подходов и меньше отдыха.';
 
           final confirmed = await showDialog<bool>(
             context: context,
@@ -391,28 +362,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
           if (confirmed == true) {
             final updated = UserProfile(
-              id: profile.id,
-              name: profile.name,
-              gender: profile.gender,
-              age: profile.age,
-              height: profile.height,
-              weight: profile.weight,
-              level: nextLevel,
-              goal: profile.goal,
-              focusAreas: profile.focusAreas,
-              limitations: profile.limitations,
-              equipment: profile.equipment,
-              homeEquipment: profile.homeEquipment,
-              daysPerWeek: profile.daysPerWeek,
-              trainingWeekdays: profile.trainingWeekdays,
-              sessionMinutes: profile.sessionMinutes,
-              timeRangeLabel: profile.timeRangeLabel,
-              createdAt: profile.createdAt,
-              avatarPath: profile.avatarPath,
-              beforePhotoPath: profile.beforePhotoPath,
-              beforeSidePath: profile.beforeSidePath,
-              beforeBackPath: profile.beforeBackPath,
-              bodyType: profile.bodyType,
+              id: profile.id, name: profile.name, gender: profile.gender, age: profile.age,
+              height: profile.height, weight: profile.weight, level: nextLevel, goal: profile.goal,
+              focusAreas: profile.focusAreas, limitations: profile.limitations, equipment: profile.equipment,
+              homeEquipment: profile.homeEquipment, daysPerWeek: profile.daysPerWeek,
+              trainingWeekdays: profile.trainingWeekdays, sessionMinutes: profile.sessionMinutes,
+              timeRangeLabel: profile.timeRangeLabel, createdAt: profile.createdAt, avatarPath: profile.avatarPath,
+              beforePhotoPath: profile.beforePhotoPath, beforeSidePath: profile.beforeSidePath,
+              beforeBackPath: profile.beforeBackPath, bodyType: profile.bodyType,
             );
             await DatabaseHelper.instance.updateProfile(updated);
             await prefs.setBool('allow_base_change_${profile.id}_$maxCycle', true);
@@ -420,7 +377,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             levelUpgraded = true;
           }
         } else {
-          // 👇 ЗАЛ (и продвинутый дом) — прежний диалог ротации баз
           final confirmed = await showDialog<bool>(
             context: context,
             barrierDismissible: false,
@@ -438,7 +394,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               ],
             ),
           );
-
           await prefs.setBool(key, true);
           await prefs.setBool('allow_base_change_${_activeProfile!.id}_$maxCycle', confirmed == true);
         }
@@ -468,18 +423,116 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       });
 
       await _saveProfileHashAsAccepted(freshProfile);
-      // 👇 ИЗМЕНЕНО: вместо триггера феи — SnackBar
       if (isUpdate) {
-        _showMessage(levelUpgraded
-            ? 'Уровень повышен — план пересобран под новую сложность!'
-            : 'План обновлён! Базы заменены на новые.');
+        _showMessage(levelUpgraded ? 'Уровень повышен — план пересобран!' : 'План обновлён!');
       }
     } catch (e) {
       setState(() => _generating = false);
       _showMessage('Ошибка: $e');
     }
   }
-  // ═══ КОНЕЦ ЧАСТИ 1 ═══
+
+  Future<void> _generateExtraDay() async {
+    if (_activeProfile == null) return;
+
+    // 👇 ЗАЩИТА: нет ли уже внеплановой на сегодня
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final existingToday = await DatabaseHelper.instance.getWorkoutDaysBetween(
+      profileId: _activeProfile!.id!,
+      from: today,
+      to: today.add(const Duration(days: 1)),
+    );
+    if (existingToday.any((d) => d.type == 'extra')) {
+      _showMessage('Внеплановая тренировка на сегодня уже добавлена');
+      return;
+    }
+
+    setState(() => _generating = true);
+    try {
+      final newDay = await WorkoutGenerator.generateExtraDay(_activeProfile!);
+      if (!mounted) return;
+      if (newDay != null) {
+        await _loadData();
+        _openDay(newDay);
+      } else {
+        _showMessage('Не удалось подобрать упражнения.');
+      }
+    } catch (e) {
+      _showMessage('Ошибка: $e');
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _openCustomBuilder() async {
+    if (_activeProfile == null) return;
+    final newDay = await Navigator.push<WorkoutDay>(
+      context,
+      MaterialPageRoute(builder: (_) => CustomWorkoutBuilderScreen(profile: _activeProfile!)),
+    );
+    if (newDay != null) {
+      await _loadData();
+      _openDay(newDay);
+    }
+  }
+
+  Future<void> _openTemplates() async {
+    if (_activeProfile == null) return;
+    final templates = await DatabaseHelper.instance.getCustomTemplates(_activeProfile!.id!);
+    if (!mounted) return;
+
+    if (templates.isEmpty) {
+      _showMessage('У вас пока нет сохранённых шаблонов');
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('Мои шаблоны', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: templates.length,
+                itemBuilder: (_, i) {
+                  final t = templates[i];
+                  return ListTile(
+                    leading: const Icon(Icons.folder_copy_rounded, color: Color(0xFF0984E3)),
+                    title: Text(t.name),
+                    subtitle: Text('${t.typeLabel} • ${t.estimatedMinutes} мин'),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: () async {
+                        await DatabaseHelper.instance.deleteTemplate(t.id!);
+                        Navigator.pop(ctx);
+                        _openTemplates();
+                      },
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      setState(() => _generating = true);
+                      final day = await WorkoutGenerator.createDayFromTemplate(_activeProfile!, t);
+                      setState(() => _generating = false);
+                      if (day != null) {
+                        await _loadData();
+                        _openDay(day);
+                      }
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _openDay(WorkoutDay day) async {
     final isUnlocked = _isWeekUnlocked(day.weekNumber ?? 1);
@@ -539,7 +592,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Окей! Сегодня будет особенный день: проработаем забытые зоны для гармоничного развития 💪'),
+              content: Text('Окей! Сегодня будет особенный день: проработаем забытые зоны 💪'),
               duration: Duration(seconds: 3),
               backgroundColor: Color(0xFF6C5CE7),
             ),
@@ -549,22 +602,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         final updated = day.copyWith(type: 'strength');
         await DatabaseHelper.instance.updateWorkoutDay(updated);
 
-        // 👇 ИЗМЕНЕНО: «забытые зоны» — только для зала
         if (_activeProfile != null && _activeProfile!.equipment != 'home') {
           await _generateForgottenZonesWorkout(updated, _activeProfile!);
         }
 
         if (!mounted) return;
-
-        // 👇 ИЗМЕНЕНО: вопрос о самочувствии убран — он теперь в кнопке
-        // «Начать тренировку» (workout_detail_screen.dart)
         final result = await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => WorkoutDetailScreen(
-              workoutDay: updated,
-              profileId: _activeProfile!.id!,
-            ),
+            builder: (_) => WorkoutDetailScreen(workoutDay: updated, profileId: _activeProfile!.id!),
           ),
         );
         if (result == true) {
@@ -575,8 +621,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       return;
     }
 
-    // 👇 ИЗМЕНЕНО: вопрос о самочувствии убран — он теперь в кнопке
-    // «Начать тренировку» (workout_detail_screen.dart)
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -589,9 +633,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
-  // 👇 v22: учитываем уровень и таймеды. Раньше всем базам писалось
-  // '10-12' (у среднего план 15+ соблюдался только частично),
-  // а планка получала строку '10-12' и на экране читалась как «10 секунд».
   Future<void> _generateForgottenZonesWorkout(WorkoutDay day, UserProfile profile) async {
     final existing = await DatabaseHelper.instance.getWorkoutExercises(day.id!);
     for (final e in existing) {
@@ -599,7 +640,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
 
     final allExercises = await DatabaseHelper.instance.getExercises();
-    // 👇 v21: ограничения → зоны через карту из base_exercises.dart
     final blockedZones = zonesBlockedByLimitations(profile.limitations);
 
     bool isExerciseAllowed(Exercise e) {
@@ -622,16 +662,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }).toList()..shuffle();
 
     final selectedBases = bases.take(3).toList();
-
-    // Базы: новичок — диапазон, средний и выше — план уровня.
-    // При цели на массу диапазон уже, но челлендж-день день замены
-    // живёт по правилам тонуса/похудения — 10-12 только новичку.
     final String baseReps = profile.level == 'beginner' ? '10-12' : '15';
 
     int order = 1;
     for (final ex in selectedBases) {
-      // 👇 НОВОЕ: таймеды получают секунды по волне уровня,
-      // а не строку повторов
       final String reps;
       if (WorkoutGenerator.isTimedExercise(ex.name)) {
         final secs = WorkoutGenerator.timedSecondsFor(profile.level, day.weekNumber);
@@ -639,28 +673,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       } else {
         reps = baseReps;
       }
-      final we = WorkoutExercise(
-        workoutDayId: day.id!,
-        itemType: 'exercise',
-        itemId: ex.id!,
-        order: order++,
-        sets: 3,
-        reps: reps,
-      );
+      final we = WorkoutExercise(workoutDayId: day.id!, itemType: 'exercise', itemId: ex.id!, order: order++, sets: 3, reps: reps);
       final newId = await DatabaseHelper.instance.addWorkoutExercise(we);
       for (int s = 1; s <= 3; s++) {
-        await DatabaseHelper.instance.addWorkoutSet(
-          WorkoutSet(workoutExerciseId: newId, order: s, completed: false),
-        );
+        await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: newId, order: s, completed: false));
       }
     }
 
     final allZones = ['chest', 'back', 'arms', 'shoulders', 'glutes', 'legs', 'abs'];
     final focusZones = profile.focusAreas.map((e) => e.toLowerCase()).toList();
-
-    final forgottenZones = allZones.where((z) =>
-    !blockedZones.contains(z) && !focusZones.contains(z)
-    ).toList();
+    final forgottenZones = allZones.where((z) => !blockedZones.contains(z) && !focusZones.contains(z)).toList();
 
     int added = 0;
     final Set<int> usedIds = selectedBases.map((e) => e.id!).toSet();
@@ -668,8 +690,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     for (final zone in forgottenZones) {
       if (added >= 6) break;
       final zoneExs = allExercises.where((e) {
-        if (e.id == null) return false;
-        if (usedIds.contains(e.id)) return false;
+        if (e.id == null || usedIds.contains(e.id)) return false;
         if (isBaseExercise(e) || e.muscleGroups.contains('cardio')) return false;
         if (!isExerciseAllowed(e)) return false;
         return e.muscleGroups.contains(zone);
@@ -678,7 +699,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       for (final ex in zoneExs.take(2)) {
         if (added >= 6) break;
         usedIds.add(ex.id!);
-
         final String reps;
         if (WorkoutGenerator.isTimedExercise(ex.name)) {
           final secs = WorkoutGenerator.timedSecondsFor(profile.level, day.weekNumber);
@@ -686,20 +706,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         } else {
           reps = '15';
         }
-
-        final we = WorkoutExercise(
-          workoutDayId: day.id!,
-          itemType: 'exercise',
-          itemId: ex.id!,
-          order: order++,
-          sets: 3,
-          reps: reps,
-        );
+        final we = WorkoutExercise(workoutDayId: day.id!, itemType: 'exercise', itemId: ex.id!, order: order++, sets: 3, reps: reps);
         final newId = await DatabaseHelper.instance.addWorkoutExercise(we);
         for (int s = 1; s <= 3; s++) {
-          await DatabaseHelper.instance.addWorkoutSet(
-            WorkoutSet(workoutExerciseId: newId, order: s, completed: false),
-          );
+          await DatabaseHelper.instance.addWorkoutSet(WorkoutSet(workoutExerciseId: newId, order: s, completed: false));
         }
         added++;
       }
@@ -753,16 +763,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     if (_activeProfile == null) return _buildNoProfileState(context);
 
     return Scaffold(
-      // 👇 ИЗМЕНЕНО: аватар слева от заголовка, refresh переехал в приветствие
       appBar: AppBar(
-        // 👇 НОВОЕ: не даём AppBar рисовать автоматическую стрелку «назад»
         automaticallyImplyLeading: false,
-        // 👇 НОВОЕ: мини-аватар слева от заголовка — переход в профиль
         leading: _buildProfileAvatar(context),
         title: const Text('Тренировки'),
         actions: [
-          // 👇 ИЗМЕНЕНО: только общий ряд кнопок —
-          // «Обновить план» переехала в строку приветствия
           HeaderActionsRow(onGardenClosed: _loadData),
         ],
       ),
@@ -807,7 +812,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ),
     );
   }
-  // ═══ КОНЕЦ ЧАСТИ 2 ═══
 
   Widget _buildWeekChips(BuildContext context) {
     final theme = Theme.of(context);
@@ -897,18 +901,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             const SizedBox(width: 8),
                             Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: accentColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)), child: Text('⏳ В процессе', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor))),
                           ],
-                          // 👇 НОВОЕ: бейдж домашней замены (виден и в истории,
-                          // потому что карточка одна и та же)
                           if (day.isHomeReplacement) ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF00B894).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text('🏠 Домашняя',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF00B894))),
+                              decoration: BoxDecoration(color: const Color(0xFF00B894).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
+                              child: const Text('🏠 Домашняя', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF00B894))),
                             ),
                           ],
                           if (!isCompleted && !isInProgress && !isUnlocked) ...[
@@ -918,38 +916,28 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('${day.type == 'challenge' ? 'Челлендж' : day.type == 'strength' ? 'Силовая' : 'Йога'} · ${day.durationMinutes ?? 45} мин', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
+                      Text('${day.type == 'challenge' ? 'Челлендж' : day.type == 'strength' ? 'Силовая' : day.type == 'extra' ? 'Внеплановая' : day.type == 'custom' ? 'Своя' : 'Йога'} · ${day.durationMinutes ?? 45} мин', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
                       const SizedBox(height: 2),
                       Row(
                         children: [
                           Icon(Icons.event_rounded, size: 13, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
                           const SizedBox(width: 4),
-                          Text(
-                            _fmtDate(day),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          Text(_fmtDate(day), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ],
                   ),
                 ),
-                // 👇 Перенос — только для запланированных разблокированных дней текущей недели
                 if (day.status == 'planned' && isUnlocked && _isWithinCurrentWeek(day.date)) ...[
-                  // 👇 НОВОЕ: замена на домашнюю — только у профиля с залом
                   if (_activeProfile?.equipment == 'gym')
                     IconButton(
                       tooltip: 'Заменить на домашнюю',
-                      icon: Icon(Icons.home_rounded,
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                      icon: Icon(Icons.home_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
                       onPressed: () => _showHomeEquipmentDialog(day),
                     ),
                   IconButton(
                     tooltip: 'Перенести',
-                    icon: Icon(Icons.event_repeat_rounded,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                    icon: Icon(Icons.event_repeat_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
                     onPressed: () => _showRescheduleSheet(day),
                   ),
                 ] else ...[
@@ -963,41 +951,29 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     );
   }
 
-  // ═══ НОВОЕ: мини-аватар в шапке → экран профиля ═══
-  // Форматы avatarPath (как в profiles_screen.dart):
-  //  1) "/path/to/file.jpg" — файл на устройстве;
-  //  2) "pref:avatar_..."   — ключ в SharedPreferences, значение — base64 (веб);
-  //  3) "iVBORw0KGgo..."    — чистый base64 (легаси).
   Widget _buildProfileAvatar(BuildContext context) {
     final path = _activeProfile?.avatarPath;
 
-    // ВЕБ: аватар лежит в SharedPreferences — грузим асинхронно
     if (path != null && path.startsWith('pref:')) {
       return FutureBuilder<String?>(
-        future: SharedPreferences.getInstance()
-            .then((p) => p.getString(path.substring(5))),
+        future: SharedPreferences.getInstance().then((p) => p.getString(path.substring(5))),
         builder: (context, snap) {
           ImageProvider? provider;
           if (snap.hasData && snap.data != null) {
-            try {
-              provider = MemoryImage(base64Decode(snap.data!));
-            } catch (_) {}
+            try { provider = MemoryImage(base64Decode(snap.data!)); } catch (_) {}
           }
           return _avatarCircle(context, provider);
         },
       );
     }
 
-    // Файл / base64-легаси — прежняя синхронная логика профилей
     ImageProvider? provider;
     if (path != null && path.isNotEmpty) {
       if (path.startsWith('/')) {
         final file = File(path);
         provider = file.existsSync() ? FileImage(file) : null;
       } else {
-        try {
-          provider = MemoryImage(base64Decode(path));
-        } catch (_) {}
+        try { provider = MemoryImage(base64Decode(path)); } catch (_) {}
       }
     }
     return _avatarCircle(context, provider);
@@ -1009,11 +985,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
     return GestureDetector(
       onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ProfilesScreen()),
-        );
-        if (mounted) _loadData(); // профиль мог смениться или обновиться
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfilesScreen()));
+        if (mounted) _loadData();
       },
       child: Padding(
         padding: const EdgeInsets.only(left: 8),
@@ -1022,21 +995,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
           backgroundImage: provider,
           child: provider == null
-              ? Text(
-            name.isNotEmpty ? name[0].toUpperCase() : '?',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
-            ),
-          )
+              ? Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.primary))
               : null,
         ),
       ),
     );
   }
 
-  // 👇 ИЗМЕНЕНО: добавлена кнопка «Обновить план» в конец строки
   Widget _buildGreeting(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
@@ -1065,19 +1030,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
               child: Row(children: [Icon(Icons.fitness_center, size: 16, color: theme.colorScheme.primary), const SizedBox(width: 6), Text('${_monthDays.length}', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary))]),
             ),
-            // 👇 НОВОЕ: «Обновить план» переехала сюда из шапки —
-            // видна только когда план существует, крутится при генерации
             if (_monthDays.isNotEmpty)
               IconButton(
                 tooltip: 'Обновить план',
                 onPressed: _generating ? null : _confirmRegenerate,
-                icon: _generating
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Icon(Icons.refresh_rounded),
+                icon: _generating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh_rounded),
               ),
           ],
         ),
@@ -1093,8 +1050,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return 'недель';
   }
 
-  // ═══ ДАТЫ И ПЕРЕНОС ═══
-
   String _fmtDate(WorkoutDay day) {
     if (day.status == 'completed' && day.completedAt != null) {
       return 'Выполнено: ${_fmtPlain(day.completedAt!)}';
@@ -1104,8 +1059,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   String _fmtPlain(DateTime d) {
     const weekDays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
-    const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн',
-      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     return '${weekDays[d.weekday - 1]}, ${d.day} ${months[d.month - 1]}';
   }
 
@@ -1122,29 +1076,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(newDate.year, newDate.month, newDate.day);
 
-    if (day.status != 'planned') {
-      _showMessage('Перенести можно только запланированную тренировку');
-      return;
-    }
-    if (!_isWithinCurrentWeek(day.date)) {
-      _showMessage('Переносить можно только дни текущей недели');
-      return;
-    }
-    if (!_isWithinCurrentWeek(target)) {
-      _showMessage('Перенести можно только на день текущей недели');
-      return;
-    }
+    if (day.status != 'planned') { _showMessage('Перенести можно только запланированную тренировку'); return; }
+    if (!_isWithinCurrentWeek(day.date)) { _showMessage('Переносить можно только дни текущей недели'); return; }
+    if (!_isWithinCurrentWeek(target)) { _showMessage('Перенести можно только на день текущей недели'); return; }
 
-    final occupied = _monthDays.any((d) =>
-    d.id != day.id &&
-        d.status == 'planned' &&
-        d.date.year == target.year &&
-        d.date.month == target.month &&
-        d.date.day == target.day);
-    if (occupied) {
-      _showMessage('На этот день уже запланирована тренировка');
-      return;
-    }
+    final occupied = _monthDays.any((d) => d.id != day.id && d.status == 'planned' && d.date.year == target.year && d.date.month == target.month && d.date.day == target.day);
+    if (occupied) { _showMessage('На этот день уже запланирована тренировка'); return; }
 
     await DatabaseHelper.instance.updateWorkoutDay(day.copyWith(date: target));
     await _loadData();
@@ -1155,69 +1092,39 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final monday = today.subtract(Duration(days: today.weekday - 1));
-    const weekDays = ['Понедельник', 'Вторник', 'Среда', 'Четверг',
-      'Пятница', 'Суббота', 'Воскресенье'];
-    const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-      'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    const weekDays = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+    const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Куда перенести?', style: theme.textTheme.headlineMedium),
-            ),
+            Padding(padding: const EdgeInsets.all(16), child: Text('Куда перенести?', style: theme.textTheme.headlineMedium)),
             ...List.generate(7, (i) {
               final d = monday.add(Duration(days: i));
               final isPast = d.isBefore(today);
-              final isSame = d.year == day.date.year &&
-                  d.month == day.date.month && d.day == day.date.day;
-              final occupied = _monthDays.any((w) =>
-              w.id != day.id &&
-                  w.status == 'planned' &&
-                  w.date.year == d.year &&
-                  w.date.month == d.month &&
-                  w.date.day == d.day);
+              final isSame = d.year == day.date.year && d.month == day.date.month && d.day == day.date.day;
+              final occupied = _monthDays.any((w) => w.id != day.id && w.status == 'planned' && w.date.year == d.year && w.date.month == d.month && w.date.day == d.day);
               final enabled = !isPast && !isSame && !occupied;
 
               return ListTile(
                 enabled: enabled,
-                leading: Icon(
-                  isSame ? Icons.check_circle_rounded : Icons.event_rounded,
-                  color: enabled ? theme.colorScheme.primary : Colors.grey,
-                ),
+                leading: Icon(isSame ? Icons.check_circle_rounded : Icons.event_rounded, color: enabled ? theme.colorScheme.primary : Colors.grey),
                 title: Text('${weekDays[i]}, ${d.day} ${months[d.month - 1]}'),
-                trailing: isPast
-                    ? const Text('прошло', style: TextStyle(color: Colors.grey, fontSize: 12))
-                    : occupied
-                    ? const Text('занято', style: TextStyle(color: Colors.grey, fontSize: 12))
-                    : null,
-                onTap: enabled
-                    ? () {
-                  Navigator.pop(ctx);
-                  _rescheduleDay(day, d);
-                }
-                    : null,
+                trailing: isPast ? const Text('прошло', style: TextStyle(color: Colors.grey, fontSize: 12)) : occupied ? const Text('занято', style: TextStyle(color: Colors.grey, fontSize: 12)) : null,
+                onTap: enabled ? () { Navigator.pop(ctx); _rescheduleDay(day, d); } : null,
               );
             }),
-            // 👇 НОВОЕ: замена дня на домашнюю — только для зала
             if (_activeProfile?.equipment == 'gym' && day.status == 'planned') ...[
               const Divider(height: 24),
               ListTile(
                 leading: const Icon(Icons.home_rounded, color: Color(0xFF6C5CE7)),
-                title: const Text('Заменить на домашнюю тренировку',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text('Заменить на домашнюю тренировку', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Соберём тренировку из того, что есть дома'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showHomeEquipmentDialog(day);
-                },
+                onTap: () { Navigator.pop(ctx); _showHomeEquipmentDialog(day); },
               ),
             ],
             const SizedBox(height: 8),
@@ -1227,23 +1134,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     );
   }
 
-  // ═══ НОВОЕ: разовая замена дня зала на домашнюю тренировку ═══
-
   static const Map<String, String> _homeEquipmentLabels = {
-    'dumbbells': 'Гантели',
-    'resistance_band': 'Резинки / эспандеры',
-    'ankle_weights': 'Утяжелители на ноги',
-    'kettlebell': 'Гиря',
-    'jump_rope': 'Скакалка',
-    'pullup_bar': 'Турник',
-    'dip_bar': 'Брусья',
-    'bench': 'Скамья / устойчивый стул',
-    'yoga_mat': 'Коврик',
-    'treadmill': 'Беговая дорожка',
-    'bike': 'Велотренажёр',
-    'elliptical': 'Эллипс',
-    'rower': 'Гребной тренажёр',
-    'stepper': 'Степпер',
+    'dumbbells': 'Гантели', 'resistance_band': 'Резинки / эспандеры', 'ankle_weights': 'Утяжелители на ноги',
+    'kettlebell': 'Гиря', 'jump_rope': 'Скакалка', 'pullup_bar': 'Турник', 'dip_bar': 'Брусья',
+    'bench': 'Скамья / устойчивый стул', 'yoga_mat': 'Коврик', 'treadmill': 'Беговая дорожка',
+    'bike': 'Велотренажёр', 'elliptical': 'Эллипс', 'rower': 'Гребной тренажёр', 'stepper': 'Степпер',
   };
 
   Future<void> _showHomeEquipmentDialog(WorkoutDay day) async {
@@ -1251,9 +1146,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     if (profile == null) return;
 
     final knownKeys = _homeEquipmentLabels.keys.toSet();
-    // Предвыборка — то, что уже сохранено в профиле
     final selected = profile.homeEquipment.where(knownKeys.contains).toSet();
-    // Неизвестные коды (если появятся) сохраняем как есть
     final unknown = profile.homeEquipment.where((e) => !knownKeys.contains(e)).toList();
 
     final confirmed = await showDialog<bool>(
@@ -1266,17 +1159,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Что есть дома из инвентаря?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
+                const Text('Что есть дома из инвентаря?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                 const SizedBox(height: 6),
-                const Text(
-                  'Из этого соберём домашнюю тренировку на выбранную дату',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
-                  textAlign: TextAlign.center,
-                ),
+                const Text('Из этого соберём домашнюю тренировку на выбранную дату', style: TextStyle(fontSize: 13, color: Colors.grey), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Flexible(
                   child: SingleChildScrollView(
@@ -1289,40 +1174,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                           controlAffinity: ListTileControlAffinity.leading,
                           activeColor: const Color(0xFF6C5CE7),
                           title: Text(entry.value, style: const TextStyle(fontSize: 15)),
-                          onChanged: (v) => setLocal(() {
-                            v == true
-                                ? selected.add(entry.key)
-                                : selected.remove(entry.key);
-                          }),
+                          onChanged: (v) => setLocal(() { v == true ? selected.add(entry.key) : selected.remove(entry.key); }),
                         );
                       }).toList(),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (selected.isEmpty)
-                  const Text(
-                    'Если ничего не выбрать — соберём тренировку с собственным весом',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                    textAlign: TextAlign.center,
-                  ),
+                if (selected.isEmpty) const Text('Если ничего не выбрать — соберём тренировку с собственным весом', style: TextStyle(fontSize: 12, color: Colors.grey), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Отмена'),
-                      ),
-                    ),
+                    Expanded(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена'))),
                     const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(ctx, true),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6C5CE7),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6C5CE7), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                         child: const Text('Заменить'),
                       ),
                     ),
@@ -1341,58 +1209,29 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Future<void> _replaceDayWithHome(WorkoutDay day, List<String> equipment) async {
     final profile = _activeProfile;
-    // 👇 ИЗМЕНЕНО: явная проверка — она продвигает profile к non-null,
-    // и все обращения к полям ниже становятся безопасными
     if (profile == null || profile.id == null) return;
-
 
     setState(() => _generating = true);
     try {
-      // Сохраняем выбор инвентаря в профиль — в следующий раз
-      // диалог откроется с тем же набором (на зал это не влияет)
       final updated = UserProfile(
-        id: profile.id,
-        name: profile.name,
-        gender: profile.gender,
-        age: profile.age,
-        height: profile.height,
-        weight: profile.weight,
-        level: profile.level,
-        goal: profile.goal,
-        focusAreas: profile.focusAreas,
-        limitations: profile.limitations,
-        equipment: profile.equipment,
-        homeEquipment: equipment,
-        daysPerWeek: profile.daysPerWeek,
-        trainingWeekdays: profile.trainingWeekdays,
-        sessionMinutes: profile.sessionMinutes,
-        timeRangeLabel: profile.timeRangeLabel,
-        createdAt: profile.createdAt,
-        avatarPath: profile.avatarPath,
-        beforePhotoPath: profile.beforePhotoPath,
-        beforeSidePath: profile.beforeSidePath,
-        beforeBackPath: profile.beforeBackPath,
-        bodyType: profile.bodyType,
+        id: profile.id, name: profile.name, gender: profile.gender, age: profile.age,
+        height: profile.height, weight: profile.weight, level: profile.level, goal: profile.goal,
+        focusAreas: profile.focusAreas, limitations: profile.limitations, equipment: profile.equipment,
+        homeEquipment: equipment, daysPerWeek: profile.daysPerWeek, trainingWeekdays: profile.trainingWeekdays,
+        sessionMinutes: profile.sessionMinutes, timeRangeLabel: profile.timeRangeLabel, createdAt: profile.createdAt,
+        avatarPath: profile.avatarPath, beforePhotoPath: profile.beforePhotoPath, beforeSidePath: profile.beforeSidePath,
+        beforeBackPath: profile.beforeBackPath, bodyType: profile.bodyType,
       );
       await DatabaseHelper.instance.updateProfile(updated);
       if (mounted) setState(() => _activeProfile = updated);
 
-      final ok = await WorkoutGenerator.replaceDayWithHome(
-        day: day,
-        profile: updated,
-        homeEquipment: equipment,
-      );
+      final ok = await WorkoutGenerator.replaceDayWithHome(day: day, profile: updated, homeEquipment: equipment);
       if (!mounted) return;
-      _showMessage(ok
-          ? 'День заменён на домашнюю тренировку 🏠'
-          : 'Не удалось собрать домашнюю тренировку — день оставлен без изменений');
+      _showMessage(ok ? 'День заменён на домашнюю тренировку 🏠' : 'Не удалось собрать домашнюю тренировку');
     } catch (e) {
       if (mounted) _showMessage('Ошибка замены: $e');
     } finally {
-      if (mounted) {
-        setState(() => _generating = false);
-        await _loadData();
-      }
+      if (mounted) { setState(() => _generating = false); await _loadData(); }
     }
   }
 
@@ -1443,29 +1282,75 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Widget _buildQuickActions(BuildContext context) {
     final hasPlan = _monthDays.isNotEmpty;
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _actionCard(
-            context,
-            icon: hasPlan ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
-            label: hasPlan ? 'План создан' : 'Создать план',
-            gradient: hasPlan
-                ? const LinearGradient(colors: [Color(0xFF00B894), Color(0xFF55EFC4)])
-                : const LinearGradient(colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)]),
-            onTap: hasPlan ? null : (_generating ? null : _generatePlan),
-            isLoading: _generating,
-          ),
+        // 👇 ПЕРВЫЙ РЯД: Большие кнопки (План и Йога)
+        Row(
+          children: [
+            Expanded(
+              child: _actionCard(
+                context,
+                icon: hasPlan ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
+                label: hasPlan ? 'План создан' : 'Создать план',
+                gradient: hasPlan
+                    ? const LinearGradient(colors: [Color(0xFF00B894), Color(0xFF55EFC4)])
+                    : const LinearGradient(colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)]),
+                onTap: hasPlan ? null : (_generating ? null : _generatePlan),
+                isLoading: _generating,
+                isSmall: false,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _actionCard(
+                context,
+                icon: Icons.self_improvement_rounded,
+                label: 'Йога',
+                gradient: const LinearGradient(colors: [Color(0xFF00B894), Color(0xFF55EFC4)]),
+                onTap: _openYoga,
+                isSmall: false,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _actionCard(
-            context,
-            icon: Icons.self_improvement_rounded,
-            label: 'Йога',
-            gradient: const LinearGradient(colors: [Color(0xFF00B894), Color(0xFF55EFC4)]),
-            onTap: _openYoga,
-          ),
+        const SizedBox(height: 12),
+
+        // 👇 ВТОРОЙ РЯД: Три маленькие кнопки в один ряд
+        Row(
+          children: [
+            Expanded(
+              child: _actionCard(
+                context,
+                icon: Icons.add_task_rounded,
+                label: 'Свой день',
+                gradient: const LinearGradient(colors: [Color(0xFF0984E3), Color(0xFF74B9FF)]),
+                onTap: _generating ? null : _openCustomBuilder,
+                isSmall: true,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _actionCard(
+                context,
+                icon: Icons.flash_on_rounded,
+                label: 'Внеплановая',
+                gradient: const LinearGradient(colors: [Color(0xFFE17055), Color(0xFFFDCB6E)]),
+                onTap: _generating ? null : _generateExtraDay,
+                isSmall: true,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _actionCard(
+                context,
+                icon: Icons.folder_copy_rounded,
+                label: 'Шаблоны',
+                gradient: const LinearGradient(colors: [Color(0xFF00CEC9), Color(0xFF81ECEC)]),
+                onTap: _generating ? null : _openTemplates,
+                isSmall: true,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1478,6 +1363,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         required LinearGradient gradient,
         VoidCallback? onTap,
         bool isLoading = false,
+        bool isSmall = false,
       }) {
     final isDisabled = onTap == null && !isLoading;
     return Opacity(
@@ -1485,26 +1371,42 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isSmall ? 10.0 : 16.0),
           decoration: BoxDecoration(
             gradient: gradient,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(isSmall ? 14 : 20),
             boxShadow: [
               BoxShadow(
                 color: gradient.colors.first.withValues(alpha: isDisabled ? 0.15 : 0.3),
-                blurRadius: isDisabled ? 8 : 16,
-                offset: const Offset(0, 8),
+                blurRadius: isSmall ? 6 : 16,
+                offset: Offset(0, isSmall ? 4 : 8),
               ),
             ],
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: isSmall ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               isLoading
-                  ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
-                  : Icon(icon, color: Colors.white, size: 28),
-              const SizedBox(height: 12),
-              Text(label, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ? SizedBox(
+                width: isSmall ? 20 : 28,
+                height: isSmall ? 20 : 28,
+                child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+              )
+                  : Icon(icon, color: Colors.white, size: isSmall ? 22 : 28),
+              SizedBox(height: isSmall ? 6 : 12),
+              Text(
+                label,
+                textAlign: isSmall ? TextAlign.center : TextAlign.start,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: isSmall ? 11 : 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.1,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),
@@ -1518,17 +1420,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [Color(0xFF00B894), Color(0xFF55EFC4)]),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(color: const Color(0xFF00B894).withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8)),
-        ],
+        boxShadow: [BoxShadow(color: const Color(0xFF00B894).withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8))],
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 22),
-          ),
+          Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 22)),
           const SizedBox(width: 12),
           const Expanded(
             child: Column(
@@ -1543,15 +1439,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           const SizedBox(width: 8),
           ElevatedButton(
             onPressed: _generating ? null : _generatePlan,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF00B894),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: _generating
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00B894)))
-                : const Text('Создать', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF00B894), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            child: _generating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00B894))) : const Text('Создать', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
           ),
         ],
       ),
@@ -1562,30 +1451,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2), width: 2),
-      ),
+      decoration: BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2), width: 2)),
       child: Column(
         children: [
           Icon(Icons.auto_awesome_rounded, size: 48, color: theme.colorScheme.primary.withValues(alpha: 0.5)),
           const SizedBox(height: 12),
           Text('Плана пока нет', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 8),
-          Text(
-            'Нажмите «Создать план» — приложение подберёт тренировки на месяц под ваш профиль',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-          ),
+          Text('Нажмите «Создать план» — приложение подберёт тренировки на месяц под ваш профиль', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: _generating ? null : _generatePlan,
-              icon: _generating
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.auto_awesome_rounded),
+              icon: _generating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_awesome_rounded),
               label: Text(_generating ? 'Создаём...' : 'Создать план'),
             ),
           ),
@@ -1597,36 +1476,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   Widget _buildStats(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: _statCard(
-            context,
-            icon: Icons.calendar_today_rounded,
-            value: '$_currentWeekWorkouts',
-            label: 'тренировок',
-            color: const Color(0xFF6C5CE7),
-          ),
-        ),
+        Expanded(child: _statCard(context, icon: Icons.calendar_today_rounded, value: '$_currentWeekWorkouts', label: 'тренировок', color: const Color(0xFF6C5CE7))),
         const SizedBox(width: 12),
-        Expanded(
-          child: _statCard(
-            context,
-            icon: Icons.timer_rounded,
-            value: '$_currentWeekMinutes',
-            label: 'минут',
-            color: const Color(0xFF00B894),
-          ),
-        ),
+        Expanded(child: _statCard(context, icon: Icons.timer_rounded, value: '$_currentWeekMinutes', label: 'минут', color: const Color(0xFF00B894))),
       ],
     );
   }
 
-  Widget _statCard(
-      BuildContext context, {
-        required IconData icon,
-        required String value,
-        required String label,
-        required Color color,
-      }) {
+  Widget _statCard(BuildContext context, {required IconData icon, required String value, required String label, required Color color}) {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1634,11 +1491,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 20),
-          ),
+          Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 20)),
           const SizedBox(height: 12),
           Text(value, style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onSurface, fontSize: 22, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
@@ -1665,11 +1518,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               const SizedBox(height: 24),
               Text('Нет профиля', style: theme.textTheme.displaySmall),
               const SizedBox(height: 8),
-              Text(
-                'Создайте профиль в Настройках, чтобы начать тренировки',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              ),
+              Text('Создайте профиль в Настройках, чтобы начать тренировки', textAlign: TextAlign.center, style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
             ],
           ),
         ),

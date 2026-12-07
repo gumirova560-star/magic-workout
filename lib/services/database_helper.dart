@@ -15,6 +15,7 @@ import '../models/yoga_session.dart';
 import '../models/workout_template.dart';
 import '../models/workout_day.dart';
 import '../models/transformation_photo.dart';
+import '../models/body_measurement.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -22,8 +23,8 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-  // 👇 ИЗМЕНЕНО: версия 24 → 25 (колонка originalSnapshot у workout_days)
-  static const int _dbVersion = 25;
+  // 👇 ИЗМЕНЕНО: версия 26 → 27 (новый набор замеров: шея, бедро, голень)
+  static const int _dbVersion = 27;
   static const String _dbName = 'workout_tracker.db';
 
   Future<Database> get database async {
@@ -204,6 +205,19 @@ class DatabaseHelper {
         createdAt TEXT NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE body_measurements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        month_number INTEGER NOT NULL DEFAULT 0,
+        weight REAL, neck REAL, chest REAL, waist REAL, hips REAL,
+        arm_left REAL, arm_right REAL,
+        thigh_left REAL, thigh_right REAL,
+        calf_left REAL, calf_right REAL,
+        created_at TEXT NOT NULL,
+        UNIQUE(profile_id, month_number)
+      )
+    ''');
 
     await db.execute('CREATE INDEX idx_workout_days_profile ON workout_days (profileId, date)');
     await db.execute('CREATE INDEX idx_workout_exercises_day ON workout_exercises (workoutDayId)');
@@ -211,6 +225,7 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_replacement_profile ON replacement_logs (profileId)');
     await db.execute('CREATE INDEX idx_energy_profile ON energy_transactions (profileId)');
     await db.execute('CREATE INDEX idx_garden_slot ON garden_flowers (profileId, slotIndex)');
+    await db.execute('CREATE INDEX idx_body_measurements_profile ON body_measurements (profile_id, month_number)');
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -361,11 +376,51 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
-    // 👇 НОВОЕ: снимок исходного дня для отмены замены на домашнюю
+    // Снимок исходного дня для отмены замены на домашнюю
     if (oldVersion < 25) {
       try {
         await db.execute(
             'ALTER TABLE workout_days ADD COLUMN originalSnapshot TEXT');
+      } catch (_) {}
+    }
+
+    // Замеры тела по месяцам (0 = «До»), старый набор колонок
+    if (oldVersion < 26) {
+      try {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS body_measurements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            profile_id INTEGER NOT NULL,
+            month_number INTEGER NOT NULL DEFAULT 0,
+            weight REAL, chest REAL, waist REAL, hips REAL,
+            arm_left REAL, arm_right REAL, leg_left REAL, leg_right REAL,
+            created_at TEXT NOT NULL,
+            UNIQUE(profile_id, month_number)
+          )
+        ''');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_body_measurements_profile ON body_measurements (profile_id, month_number)');
+      } catch (_) {}
+    }
+
+    // 👇 НОВОЕ: пересоздание таблицы замеров под новый набор полей
+    // (шея, бедро и голень вместо «ноги»). Старые тестовые замеры удаляются.
+    if (oldVersion < 27) {
+      try {
+        await db.execute('DROP TABLE IF EXISTS body_measurements');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS body_measurements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            profile_id INTEGER NOT NULL,
+            month_number INTEGER NOT NULL DEFAULT 0,
+            weight REAL, neck REAL, chest REAL, waist REAL, hips REAL,
+            arm_left REAL, arm_right REAL,
+            thigh_left REAL, thigh_right REAL,
+            calf_left REAL, calf_right REAL,
+            created_at TEXT NOT NULL,
+            UNIQUE(profile_id, month_number)
+          )
+        ''');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_body_measurements_profile ON body_measurements (profile_id, month_number)');
       } catch (_) {}
     }
   }
@@ -1274,6 +1329,49 @@ class DatabaseHelper {
   Future<int> deleteTransformationPhoto(int id) async {
     final db = await database;
     return await db.delete('transformations', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  ЗАМЕРЫ ТЕЛА ПО МЕСЯЦАМ
+  // ═══════════════════════════════════════════════════════════
+
+  Future<BodyMeasurement?> getMeasurement(int profileId, int monthNumber) async {
+    final db = await database;
+    final rows = await db.query(
+      'body_measurements',
+      where: 'profile_id = ? AND month_number = ?',
+      whereArgs: [profileId, monthNumber],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : BodyMeasurement.fromMap(rows.first);
+  }
+
+  Future<Map<int, BodyMeasurement>> getAllMeasurements(int profileId) async {
+    final db = await database;
+    final rows = await db.query(
+      'body_measurements',
+      where: 'profile_id = ?',
+      whereArgs: [profileId],
+    );
+    return {
+      for (final r in rows)
+        (r['month_number'] as int): BodyMeasurement.fromMap(r),
+    };
+  }
+
+  Future<void> saveMeasurement(BodyMeasurement m) async {
+    final db = await database;
+    final existing = await getMeasurement(m.profileId, m.monthNumber);
+    if (existing == null) {
+      await db.insert('body_measurements', m.toMap());
+    } else {
+      await db.update(
+        'body_measurements',
+        m.toMap(),
+        where: 'id = ?',
+        whereArgs: [existing.id],
+      );
+    }
   }
 
   // ═══════════════════════════════════════════════════════════

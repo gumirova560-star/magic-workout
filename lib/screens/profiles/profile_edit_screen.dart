@@ -52,6 +52,17 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   bool get _weekdaysComplete => _selectedWeekdays.length == _daysPerWeek;
 
+  // 👇 НОВОЕ: склонение слова «день»: 1 день, 2–4 дня, 5 и больше — дней
+  String _daysWord(int n) {
+    if (n % 10 == 1 && n % 100 != 11) return 'день';
+    final mod10 = n % 10;
+    final mod100 = n % 100;
+    if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+      return 'дня';
+    }
+    return 'дней';
+  }
+
   // 👇 НОВОЕ: «эффективное» место тренировок из сохранённого профиля.
   // Legacy-значения (mixed, dumbbells, bodyweight) сворачиваются в
   // gym/home, чтобы случайное сохранение не вызывало ложную
@@ -145,8 +156,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
           _selectedWeekdays.length < _daysPerWeek
-              ? 'Добавь ещё ${_daysPerWeek - _selectedWeekdays.length} ${_daysPerWeek - _selectedWeekdays.length == 1 ? 'день' : 'дня'} — выбрано ${_selectedWeekdays.length} из $_daysPerWeek'
-              : 'Выбрано больше дней ($_selectedWeekdays.length), чем тренировок ($_daysPerWeek). Убери лишние',
+              ? 'Добавь ещё ${_daysPerWeek - _selectedWeekdays.length} ${_daysWord(_daysPerWeek - _selectedWeekdays.length)} — выбрано ${_selectedWeekdays.length} из $_daysPerWeek'
+              : 'Выбрано больше дней (${_selectedWeekdays.length}), чем тренировок ($_daysPerWeek). Убери лишние',
         ),
         backgroundColor: Colors.deepPurple,
       ));
@@ -734,8 +745,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                           _weekdaysComplete
                               ? 'Выбрано ${_selectedWeekdays.length} из $_daysPerWeek. Не сможете в день — перенесёте тренировку прямо из плана'
                               : _selectedWeekdays.isEmpty
-                              ? 'Выберите $_daysPerWeek день(ей) — план ляжет именно на них'
-                              : 'Добавь ещё ${_daysPerWeek - _selectedWeekdays.length} ${_daysPerWeek - _selectedWeekdays.length == 1 ? 'день' : 'дня'} — выбрано ${_selectedWeekdays.length} из $_daysPerWeek',
+                              ? 'Выберите $_daysPerWeek ${_daysWord(_daysPerWeek)} — план ляжет именно на них'
+                              : 'Добавь ещё ${_daysPerWeek - _selectedWeekdays.length} ${_daysWord(_daysPerWeek - _selectedWeekdays.length)} — выбрано ${_selectedWeekdays.length} из $_daysPerWeek',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -813,7 +824,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           if (isMax) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(
-                    'Вы тренируетесь $_daysPerWeek дней в неделю — выберите столько же дней')));
+                    'Вы тренируетесь $_daysPerWeek ${_daysWord(_daysPerWeek)} в неделю — выберите столько же дней')));
             return;
           }
           _selectedWeekdays.add(weekday);

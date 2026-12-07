@@ -6,6 +6,7 @@ import '../../models/stretch.dart';
 ///
 /// Показывает: описание, технику, пользу.
 /// 3 кнопки поиска: Видео / Картинки / Анатомия мышц.
+/// Долгое нажатие на «Видео» — поиск на YouTube.
 class StretchDetailScreen extends StatelessWidget {
   final Stretch stretch;
 
@@ -123,26 +124,35 @@ class StretchDetailScreen extends StatelessWidget {
     return null;
   }
 
-  /// Итоговый префикс для запроса.
-  String get _searchPrefix {
-    final special = _specialContext;
-    if (special != null) return special;
-    return _baseContext;
-  }
-
-  /// Полный поисковый запрос: «контекст + название + действие».
+  /// Полный поисковый запрос.
+  /// Для проблемных поз — санскритский спец-контекст без кавычек:
+  /// он уже точный, кавычки на русском имени только сузят выдачу.
+  /// Для остальных — базовый контекст + название в кавычках,
+  /// чтобы Яндекс искал точную фразу, а не слова по отдельности.
   String _buildQuery(String action) {
-    return '$_searchPrefix ${stretch.name} $action';
+    final special = _specialContext;
+    if (special != null) {
+      return '$special $action';
+    }
+    return '$_baseContext "${stretch.name}" $action';
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  ОТКРЫТИЕ ЯНДЕКС-ССЫЛОК
+  //  ОТКРЫТИЕ ЯНДЕКС-ССЫЛОК И YOUTUBE
   // ═══════════════════════════════════════════════════════════
 
   Future<void> _openYandexVideo(BuildContext context) async {
     final query = Uri.encodeComponent(_buildQuery('техника выполнения'));
     final url = Uri.parse(
       'https://yandex.ru/video/search?text=$query',
+    );
+    await _launch(context, url);
+  }
+
+  Future<void> _openYoutubeVideo(BuildContext context) async {
+    final query = Uri.encodeComponent(_buildQuery('техника выполнения'));
+    final url = Uri.parse(
+      'https://www.youtube.com/results?search_query=$query',
     );
     await _launch(context, url);
   }
@@ -324,11 +334,11 @@ class StretchDetailScreen extends StatelessWidget {
   }
 
   Widget _badge(
-    ThemeData theme, {
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
+      ThemeData theme, {
+        required IconData icon,
+        required String label,
+        required Color color,
+      }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -358,12 +368,12 @@ class StretchDetailScreen extends StatelessWidget {
   // ═══════════════════════════════════════════════════════════
 
   Widget _section(
-    ThemeData theme, {
-    required IconData icon,
-    required String title,
-    required Color color,
-    required Widget child,
-  }) {
+      ThemeData theme, {
+        required IconData icon,
+        required String title,
+        required Color color,
+        required Widget child,
+      }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -407,6 +417,7 @@ class StretchDetailScreen extends StatelessWidget {
 
   // ═══════════════════════════════════════════════════════════
   //  КНОПКИ ПОИСКА — 3 цветные кнопки в ряд
+  //  Долгое нажатие на «Видео» — поиск на YouTube
   // ═══════════════════════════════════════════════════════════
 
   Widget _buildSearchButtons(BuildContext context, ThemeData theme) {
@@ -430,6 +441,7 @@ class StretchDetailScreen extends StatelessWidget {
                 label: 'Видео',
                 color: const Color(0xFFE17055),
                 onTap: () => _openYandexVideo(context),
+                onLongPress: () => _openYoutubeVideo(context),
               ),
             ),
             const SizedBox(width: 8),
@@ -454,21 +466,32 @@ class StretchDetailScreen extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        const Text(
+          'Удерживайте «Видео», чтобы искать на YouTube',
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.grey,
+          ),
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
 
   Widget _searchChip(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
+      BuildContext context, {
+        required IconData icon,
+        required String label,
+        required Color color,
+        required VoidCallback onTap,
+        VoidCallback? onLongPress,
+      }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),

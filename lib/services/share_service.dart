@@ -136,7 +136,11 @@ class ShareService {
             name: fileName
         );
         // 👇 ПРАВИЛЬНЫЙ СИНТАКСИС ДЛЯ ВЕРСИИ 10.1.1
-        await Share.shareXFiles([xFile], text: 'Мой прогресс в Magic Workout! 💪');
+        await Share.shareXFiles(
+          [xFile],
+          text: 'Мой прогресс в Magic Workout! 💪 Присоединяйся: https://magic-workout.ru',
+        );
+
         return 'success';
       }
     } catch (e) {

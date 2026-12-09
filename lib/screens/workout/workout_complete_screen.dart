@@ -85,7 +85,7 @@ class _WorkoutCompleteScreenState extends State<WorkoutCompleteScreen> {
 
         final currentWeek = widget.completedDay.weekNumber ?? 1;
         final dayWeek = d.weekNumber ?? 1;
-        return dayWeek == currentWeek; // 👇 было dayWeek <= currentWeek
+        return dayWeek == currentWeek;
       }).toList();
 
       workouts = relevantDays.isNotEmpty ? relevantDays.length : 1;
@@ -109,22 +109,33 @@ class _WorkoutCompleteScreenState extends State<WorkoutCompleteScreen> {
     }
   }
 
-  /// 👇 Номер дня из названия тренировки («День 3» → 3) для плашки «Неделя N · День M»
+  /// 👇 Номер дня из названия тренировки («День 3» → 3)
   int? get _dayNumber {
     final match = RegExp(r'День (\d+)').firstMatch(widget.completedDay.name);
     if (match == null) return null;
     return int.tryParse(match.group(1)!);
   }
 
+  /// 👇 Внеплановая / кастомная тренировка — не часть недельного плана
+  bool get _isExtraWorkout =>
+      widget.completedDay.type == 'custom' || widget.completedDay.type == 'extra';
+
   String get _title {
+    // 👇 1. Если это кастомный или внеплановый день — пишем понятный текст
+    if (_isExtraWorkout) {
+      return 'Внеплановая тренировка';
+    }
+
     if (_mode == ShareCardMode.challenge) {
       return widget.challengeName ?? widget.challengeStat ?? 'Челлендж';
     }
     if (_mode == ShareCardMode.week) return 'Неделя ${widget.completedDay.weekNumber ?? 1}';
     if (_mode == ShareCardMode.cycle) return 'Цикл ${widget.completedDay.cycleNumber ?? 1}';
 
-    final dayNum = _dayNumber?.toString() ?? '?'; // 👇 берём из геттера, без дубля регулярки
-    // 👇 Защита от «Неделя 0»: weekNumber меньше 1 не показываем никогда
+    // 👇 2. Защита от знака вопроса, если название нестандартное
+    final dayNum = _dayNumber?.toString();
+    if (dayNum == null) return 'Тренировка';
+
     final wn = widget.completedDay.weekNumber ?? 0;
     final safeWeek = wn < 1 ? 1 : wn;
     return 'Неделя $safeWeek · День $dayNum';
@@ -210,8 +221,11 @@ class _WorkoutCompleteScreenState extends State<WorkoutCompleteScreen> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () {
-                      final plannedDays = _profile?.daysPerWeek ?? 3;
-                      final isWeekInProgress = !widget.isWeekComplete && _mode != ShareCardMode.challenge;
+                      final isExtra = _isExtraWorkout;
+
+                      // Если день внеплановый, передаем null, чтобы в карточке не было "1 из 3"
+                      final plannedDays = isExtra ? null : (_profile?.daysPerWeek ?? 3);
+                      final isWeekInProgress = !isExtra && !widget.isWeekComplete && _mode != ShareCardMode.challenge;
 
                       ShareService.shareWorkoutCard(
                         context: context,
@@ -221,17 +235,15 @@ class _WorkoutCompleteScreenState extends State<WorkoutCompleteScreen> {
                         minutes: widget.completedDay.durationMinutes ?? 0,
                         exercisesCount: _totalExercisesInPeriod,
                         workoutsCount: _totalWorkoutsInPeriod,
-                        // 👇 Для прогресса «X из Y» — число выполненных тренировок недели
                         streakWeeks: _totalWorkoutsInPeriod,
-                        // 👇 Честный стрик «N недель подряд» — из FairyStatsService
                         realStreak: _streak,
-                        weekNumber: widget.completedDay.weekNumber,
-                        dayNumber: _dayNumber, // 👇 плашка «Неделя 2 · День 2»
+                        weekNumber: isExtra ? null : widget.completedDay.weekNumber, // Скрываем "Неделя 1"
+                        dayNumber: _dayNumber,
                         perfectMonth: _mode == ShareCardMode.cycle && _streak >= 4,
                         gender: _profile?.gender,
                         challengeName: widget.challengeName,
                         isWeekInProgress: isWeekInProgress,
-                        plannedDays: plannedDays,
+                        plannedDays: plannedDays, // Прокидываем null
                         challengeStat: widget.challengeStat,
                         challengeMainStat: widget.isChallenge ? (widget.challengeStat ?? 'Выполнено') : null,
                         challengeSubStat: widget.isChallenge ? '${widget.completedDay.durationMinutes} мин' : null,
@@ -260,7 +272,6 @@ class _WorkoutCompleteScreenState extends State<WorkoutCompleteScreen> {
 
                         final day = await DatabaseHelper.instance.getWorkoutDayById(widget.completedDay.id!);
                         if (day == null || !mounted) return;
-                        if (!mounted) return; // 👇 отдельная строка, без «||»
 
                         await Navigator.pushReplacement(
                           context,

@@ -35,7 +35,7 @@ class ShareCard extends StatelessWidget {
 
   // 👇 ПАРАМЕТРЫ ДЛЯ НЕДЕЛЬ
   final bool isWeekInProgress;
-  final int plannedDays;
+  final int? plannedDays; // 👈 ИЗМЕНЕНО: теперь nullable (может быть null для разовых)
 
   const ShareCard({
     super.key,
@@ -57,7 +57,7 @@ class ShareCard extends StatelessWidget {
     this.challengeSubStat,
     this.challengeTimeStat,
     this.isWeekInProgress = false,
-    this.plannedDays = 3,
+    this.plannedDays = 3, // 👈 Оставили дефолтное значение 3, но теперь принимает null
   });
 
   String get _minutesLabel {
@@ -247,8 +247,6 @@ class ShareCard extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // 👇 УМНАЯ ЛОГИКА ПЛАШЕК
-                // IntrinsicHeight + stretch: все три плашки одной высоты,
-                // даже если в одной есть подпись сверху, а в соседях — нет
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,7 +264,7 @@ class ShareCard extends StatelessWidget {
                             child: _buildStatTile(
                               mode == ShareCardMode.workout ? Icons.timer_rounded : Icons.fitness_center_rounded,
                               mode == ShareCardMode.workout ? _minutesLabel : _workoutsLabel,
-                              topLabel: mode == ShareCardMode.week ? 'За неделю' : null, // 👇 снимает двусмысленность
+                              topLabel: mode == ShareCardMode.week ? 'За неделю' : null,
                             )
                         ),
                         const SizedBox(width: 10),
@@ -274,12 +272,12 @@ class ShareCard extends StatelessWidget {
                           child: _buildStatTile(
                             Icons.fitness_center_rounded,
                             _exercisesLabel,
-                            topLabel: mode == ShareCardMode.week ? 'За неделю' : null, // 👇
+                            topLabel: mode == ShareCardMode.week ? 'За неделю' : null,
                           ),
                         ),
                         const SizedBox(width: 10),
+
                         // 👇 Карточка дня при активной неделе: зелёная галочка
-                        // и подпись «Тренировка» — теперь ясно, из чего «1 из 3»
                         if (mode == ShareCardMode.workout && isWeekInProgress)
                           Expanded(
                             child: _buildStatTile(
@@ -289,24 +287,32 @@ class ShareCard extends StatelessWidget {
                               topLabel: 'Тренировка',
                             ),
                           )
-                        // 👇 Неделя завершена: серия — отдельная сущность.
-                        // Подпись «Серия» прячется при нулевом стрике,
-                        // чтобы не было «Серия / Серия началась»
-                        else if (mode == ShareCardMode.week)
+                        // 👇 ДОБАВЛЕНО: Разовая / внеплановая тренировка
+                        else if (mode == ShareCardMode.workout && plannedDays == null)
                           Expanded(
                             child: _buildStatTile(
-                              Icons.local_fire_department_rounded,
-                              _streakLabel,
-                              topLabel: realStreak > 0 ? 'Серия' : null, // 👇 ИЗМЕНЕНО
+                              Icons.bolt_rounded,
+                              'Разовая',
+                              iconColor: const Color(0xFF2ECC71),
+                              topLabel: 'Тренировка',
                             ),
                           )
-                        else
-                          Expanded(
-                            child: _buildStatTile(
-                              Icons.local_fire_department_rounded,
-                              isWeekInProgress ? '$streakWeeks из $plannedDays' : _streakLabel,
+                        // 👇 Неделя завершена: серия — отдельная сущность.
+                        else if (mode == ShareCardMode.week)
+                            Expanded(
+                              child: _buildStatTile(
+                                Icons.local_fire_department_rounded,
+                                _streakLabel,
+                                topLabel: realStreak > 0 ? 'Серия' : null,
+                              ),
+                            )
+                          else
+                            Expanded(
+                              child: _buildStatTile(
+                                Icons.local_fire_department_rounded,
+                                isWeekInProgress ? '$streakWeeks из $plannedDays' : _streakLabel,
+                              ),
                             ),
-                          ),
                       ]
                     ],
                   ),
@@ -331,7 +337,7 @@ class ShareCard extends StatelessWidget {
                           const Text('С верой в тебя,', style: TextStyle(color: Colors.white70, fontSize: 13, fontStyle: FontStyle.italic)),
                           const Text('твоя Фея', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic)),
                           const SizedBox(height: 4),
-                          Text(appDomain, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)), // 👇 appDomain вместо строки
+                          Text(appDomain, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10)),
                         ],
                       ),
                     ),

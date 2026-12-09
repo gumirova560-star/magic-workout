@@ -73,7 +73,7 @@ class ExerciseDetailScreen extends StatelessWidget {
         children: [
           // ═══ HERO — Передаем список картинок ═══
           _AnimatedHeroFairy(
-            imagePaths: getFairyImagesByExerciseName(exercise.name), // 👈 ИЗМЕНЕНО НА МНОЖЕСТВЕННОЕ ЧИСЛО
+            imagePaths: getFairyImagesByExerciseName(exercise.name),
             gradientColors: _gradientColors,
             defaultIcon: _heroIcon,
           ),
@@ -211,8 +211,12 @@ class ExerciseDetailScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 👇 НОВЫЙ ВИДЖЕТ ДЛЯ КАРТИНКИ С АНИМАЦИЕЙ
-// Если картинок две — переключает их. Если одна — показывает статично.
+// 👇 ВИДЖЕТ HERO С КАРТИНКОЙ ФЕИ
+// Все упражнения листаются мгновенно, без кроссфейда.
+// 2 кадра — смена каждые 800 мс (плавный темп).
+// 3+ кадра — смена каждые 300 мс (покадровая анимация).
+// 1 картинка — статично, без таймера.
+// Пустой список картинок — штатный fallback с иконкой.
 // ═══════════════════════════════════════════════════════════════
 class _AnimatedHeroFairy extends StatefulWidget {
   final List<String> imagePaths;
@@ -233,12 +237,16 @@ class _AnimatedHeroFairyState extends State<_AnimatedHeroFairy> {
   Timer? _timer;
   int _currentIndex = 0;
 
+  /// Темп анимации: 2 кадра — плавно, 3+ — быстро.
+  Duration get _interval => widget.imagePaths.length == 2
+      ? const Duration(milliseconds: 800)
+      : const Duration(milliseconds: 300);
+
   @override
   void initState() {
     super.initState();
-    // Если картинок больше одной, включаем анимацию
     if (widget.imagePaths.length > 1) {
-      _timer = Timer.periodic(const Duration(milliseconds: 800), (t) {
+      _timer = Timer.periodic(_interval, (t) {
         if (mounted) {
           setState(() {
             _currentIndex = (_currentIndex + 1) % widget.imagePaths.length;
@@ -256,7 +264,15 @@ class _AnimatedHeroFairyState extends State<_AnimatedHeroFairy> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final hasImages = widget.imagePaths.isNotEmpty;
+
+    // 👇 индекс вычисляем только когда картинки есть —
+    // иначе clamp(0, -1) бросает "Invalid argument: 0"
+    final safeIndex = hasImages
+        ? _currentIndex.clamp(0, widget.imagePaths.length - 1).toInt()
+        : 0;
+    final currentPath = hasImages ? widget.imagePaths[safeIndex] : null;
 
     return Container(
       width: double.infinity,
@@ -276,23 +292,25 @@ class _AnimatedHeroFairyState extends State<_AnimatedHeroFairy> {
           ),
         ],
       ),
-      child: hasImages
-          ? Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: Image.asset(
-            widget.imagePaths[_currentIndex],
-            key: ValueKey(widget.imagePaths[_currentIndex]),
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Center(
-              child: Icon(widget.defaultIcon, size: 80, color: Colors.white),
-            ),
-          ),
-        ),
-      )
-          : Center(
+      child: !hasImages || currentPath == null
+          ? Center(
         child: Icon(widget.defaultIcon, size: 80, color: Colors.white),
+      )
+          : Padding(
+        padding: const EdgeInsets.all(12.0),
+        // 👇 мгновенная смена — без AnimatedSwitcher, без двоения
+        child: Image.asset(
+          currentPath,
+          key: ValueKey(_currentIndex),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            debugPrint('asset error: $error');
+            return Center(
+              child: Icon(widget.defaultIcon,
+                  size: 80, color: Colors.white),
+            );
+          },
+        ),
       ),
     );
   }

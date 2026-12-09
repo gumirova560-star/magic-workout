@@ -41,6 +41,66 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     });
   }
 
+  // 👇 НОВЫЙ ВСПОМОГАТЕЛЬНЫЙ МЕТОД ДЛЯ СОХРАНЕНИЯ В ШАБЛОН
+  Future<bool> _promptAndSaveTemplate() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Название шаблона'),
+        content: TextField(
+          controller: nameController,
+          decoration: const InputDecoration(hintText: 'Например: Грудь + Трицепс'),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, nameController.text),
+              child: const Text('Сохранить')
+          ),
+        ],
+      ),
+    );
+
+    if (name != null && name.trim().isNotEmpty) {
+      try {
+        final template = WorkoutTemplate(
+          profileId: widget.profile.id!,
+          name: name.trim(),
+          type: 'strength',
+          estimatedMinutes: widget.profile.sessionMinutes,
+          isCustom: true,
+        );
+
+        final templateId = await DatabaseHelper.instance.saveTemplate(template);
+
+        for (int i = 0; i < _selectedExercises.length; i++) {
+          final ex = _selectedExercises[i];
+          final sets = _setsData[ex.id] ?? [];
+          final item = TemplateItem(
+            templateId: templateId,
+            itemType: 'exercise',
+            itemId: ex.id!,
+            order: i + 1,
+            sets: sets.length,
+            reps: '15',
+            restSeconds: 60,
+          );
+          await DatabaseHelper.instance.addTemplateItem(item);
+        }
+        return true;
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Ошибка сохранения: $e'), backgroundColor: Colors.red)
+          );
+        }
+      }
+    }
+    return false;
+  }
+
   Future<void> _finishWorkout() async {
     if (_selectedExercises.isEmpty) return;
 
@@ -72,23 +132,33 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
       );
       if (confirm != true) return;
     } else {
-      // Если всё отмечено — просто подтверждение
-      final confirm = await showDialog<bool>(
+      // Если всё отмечено — предлагаем сохранить в шаблон и завершить
+      final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Завершить тренировку?'),
-          content: const Text('Все отмеченные подходы сохранятся в историю. Тренировка будет засчитана.'),
+          content: const Text('Все отмеченные подходы сохранятся в историю. Тренировка будет засчитана.\n\nХотите сохранить её как шаблон, чтобы быстро возвращаться к ней в будущем?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'finish'), child: const Text('Не сохранять')),
             ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () => Navigator.pop(ctx, 'template'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00B894)),
-              child: const Text('Завершить'),
+              child: const Text('В шаблон'),
             ),
           ],
         ),
       );
-      if (confirm != true) return;
+
+      if (action == null || action == 'cancel') return;
+
+      if (action == 'template') {
+        final saved = await _promptAndSaveTemplate();
+        if (!saved && mounted) {
+          // Если пользователь передумал вводить имя, прерываем завершение
+          return;
+        }
+      }
     }
 
     setState(() => _saving = true);
@@ -132,103 +202,18 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
   Future<void> _save() async {
     if (_selectedExercises.isEmpty) return;
 
-    final action = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Что сделать с тренировкой?'),
-        content: const Text('Вы можете сохранить её как шаблон или запланировать на сегодня.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'template'), child: const Text('В шаблоны')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, 'day'), child: const Text('Запланировать')),
-        ],
-      ),
-    );
-
-    if (action == null || action == 'cancel') return;
-
     setState(() => _saving = true);
 
-    if (action == 'template') {
-      final nameController = TextEditingController();
-      final name = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Название шаблона'),
-          content: TextField(
-            controller: nameController,
-            decoration: const InputDecoration(hintText: 'Например: Грудь + Трицепс'),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-            ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, nameController.text),
-                child: const Text('Сохранить')
-            ),
-          ],
-        ),
-      );
+    // 👇 Теперь кнопка "Сохранить" сразу сохраняет в шаблон без лишних вопросов
+    final success = await _promptAndSaveTemplate();
 
-      if (name != null && name.trim().isNotEmpty) {
-        try {
-          final template = WorkoutTemplate(
-            profileId: widget.profile.id!,
-            name: name.trim(),
-            type: 'strength',
-            estimatedMinutes: widget.profile.sessionMinutes,
-            isCustom: true,
-          );
-
-          final templateId = await DatabaseHelper.instance.saveTemplate(template);
-
-          for (int i = 0; i < _selectedExercises.length; i++) {
-            final ex = _selectedExercises[i];
-            final sets = _setsData[ex.id] ?? [];
-            final item = TemplateItem(
-              templateId: templateId,
-              itemType: 'exercise',
-              itemId: ex.id!,
-              order: i + 1,
-              sets: sets.length,
-              reps: '15',
-              restSeconds: 60,
-            );
-            await DatabaseHelper.instance.addTemplateItem(item);
-          }
-
-          if (mounted) {
-            Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Шаблон успешно сохранен!'), backgroundColor: Colors.green)
-            );
-          }
-        } catch (e) {
-          if (mounted) {
-            setState(() => _saving = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Ошибка сохранения: $e'), backgroundColor: Colors.red)
-            );
-          }
-        }
-      } else {
-        setState(() => _saving = false);
-      }
-    } else if (action == 'day') {
-      final newDay = await WorkoutGenerator.createCustomDay(
-        widget.profile,
-        _selectedExercises,
-        _setsData,
-        finishImmediately: false,
-      );
-
-      if (mounted) {
-        if (newDay != null) {
-          Navigator.pop(context, newDay);
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ошибка при создании')));
-          setState(() => _saving = false);
-        }
+    if (mounted) {
+      setState(() => _saving = false);
+      if (success) {
+        Navigator.pop(context); // Возвращаемся на предыдущий экран
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Шаблон успешно сохранен!'), backgroundColor: Colors.green)
+        );
       }
     }
   }

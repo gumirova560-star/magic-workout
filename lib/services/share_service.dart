@@ -19,12 +19,12 @@ class ShareService {
     required int streakWeeks,
     int realStreak = 0,
     int? weekNumber,
-    int? dayNumber, // 👇 день недели для плашки «Неделя N · День M»
+    int? dayNumber,
     bool perfectMonth = false,
     String? challengeName,
     String? gender,
     bool isWeekInProgress = false,
-    int plannedDays = 3,
+    int? plannedDays = 3, // 👈 Изменено на int?
     String? challengeStat,
     String? challengeMainStat,
     String? challengeSubStat,
@@ -56,12 +56,12 @@ class ShareService {
                     streakWeeks: streakWeeks,
                     realStreak: realStreak,
                     weekNumber: weekNumber,
-                    dayNumber: dayNumber, // 👇 прокидываем дальше
+                    dayNumber: dayNumber,
                     perfectMonth: perfectMonth,
                     challengeName: challengeName,
                     gender: gender,
                     isWeekInProgress: isWeekInProgress,
-                    plannedDays: plannedDays,
+                    plannedDays: plannedDays, // Прокидываем дальше
                     challengeStat: challengeStat,
                     challengeMainStat: challengeMainStat,
                     challengeSubStat: challengeSubStat,
@@ -135,7 +135,6 @@ class ShareService {
             mimeType: 'image/png',
             name: fileName
         );
-        // 👇 ПРАВИЛЬНЫЙ СИНТАКСИС ДЛЯ ВЕРСИИ 10.1.1
         await Share.shareXFiles(
           [xFile],
           text: 'Мой прогресс в Magic Workout! 💪 Присоединяйся: https://magic-workout.ru',

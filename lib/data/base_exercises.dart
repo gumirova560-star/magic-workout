@@ -399,6 +399,7 @@ const Set<String> _optionalWeightNames = {
   'Подъём ног лёжа',
   'Подъём ног в висе',
   'Подъём ног в висе на турнике (согнутые)',
+  'Bird Dog', // 👈 ДОБАВЛЕНО ДЛЯ ОПЦИОНАЛЬНОГО ВЕСА
 };
 
 const Set<String> _weightEquipment = {

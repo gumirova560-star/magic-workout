@@ -1,6 +1,8 @@
+import 'dart:async'; // 👈 для Timer
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../models/stretch.dart';
+import '../../data/exercise_images.dart'; // 👈 ИМПОРТ КАРТИНОК
 
 /// ⚠️ Экран деталей растяжки (заминки / йоги).
 ///
@@ -34,11 +36,19 @@ class StretchDetailScreen extends StatelessWidget {
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  ⚠️ КОНТЕКСТ ДЛЯ ПОИСКА
-  //  Проблема: «Бабочка», «Планка», «Мост», «Лодка», «Скручивание»,
-  //  «Наклон вперёд» — пересекаются с упражнениями из зала.
-  //  Решение: контекст + санскритское название для проблемных поз.
+  //  КАРТИНКИ ФЕИ
   // ═══════════════════════════════════════════════════════════
+
+  List<String> get _fairyImages =>
+      getFairyImagesByExerciseName(stretch.name);
+
+  /// Темп смены фаз: для йоги медленный (дыхание), для растяжек — обычный.
+  Duration get _animationInterval =>
+      _isYoga ? const Duration(seconds: 4) : const Duration(milliseconds: 800);
+
+  // ═══════════════════════════════════════════════════════════
+  //  ⚠️ КОНТЕКСТ ДЛЯ ПОИСКА
+  //  ═══════════════════════════════════════════════════════════
 
   /// Базовый контекст в зависимости от категории.
   String get _baseContext {
@@ -46,11 +56,9 @@ class StretchDetailScreen extends StatelessWidget {
   }
 
   /// Спец-контекст для известных проблемных названий.
-  /// Ключ — точное имя из БД, значение — что добавить в запрос.
   String? get _specialContext {
     final name = stretch.name.toLowerCase();
 
-    // 🔴 Критичные коллизии с тренажёрами/упражнениями из зала
     if (name == 'бабочка' || name == 'поза бабочки' || name == 'поза бабочки лёжа') {
       return 'баддха конасана йога';
     }
@@ -124,11 +132,6 @@ class StretchDetailScreen extends StatelessWidget {
     return null;
   }
 
-  /// Полный поисковый запрос.
-  /// Для проблемных поз — санскритский спец-контекст без кавычек:
-  /// он уже точный, кавычки на русском имени только сузят выдачу.
-  /// Для остальных — базовый контекст + название в кавычках,
-  /// чтобы Яндекс искал точную фразу, а не слова по отдельности.
   String _buildQuery(String action) {
     final special = _specialContext;
     if (special != null) {
@@ -143,47 +146,34 @@ class StretchDetailScreen extends StatelessWidget {
 
   Future<void> _openYandexVideo(BuildContext context) async {
     final query = Uri.encodeComponent(_buildQuery('техника выполнения'));
-    final url = Uri.parse(
-      'https://yandex.ru/video/search?text=$query',
-    );
+    final url = Uri.parse('https://yandex.ru/video/search?text=$query');
     await _launch(context, url);
   }
 
   Future<void> _openYoutubeVideo(BuildContext context) async {
     final query = Uri.encodeComponent(_buildQuery('техника выполнения'));
-    final url = Uri.parse(
-      'https://www.youtube.com/results?search_query=$query',
-    );
+    final url = Uri.parse('https://www.youtube.com/results?search_query=$query');
     await _launch(context, url);
   }
 
   Future<void> _openYandexImages(BuildContext context) async {
     final query = Uri.encodeComponent(_buildQuery('техника выполнения'));
-    final url = Uri.parse(
-      'https://yandex.ru/images/search?text=$query',
-    );
+    final url = Uri.parse('https://yandex.ru/images/search?text=$query');
     await _launch(context, url);
   }
 
   Future<void> _openYandexAnatomy(BuildContext context) async {
     final query = Uri.encodeComponent(_buildQuery('анатомия мышц'));
-    final url = Uri.parse(
-      'https://yandex.ru/images/search?text=$query',
-    );
+    final url = Uri.parse('https://yandex.ru/images/search?text=$query');
     await _launch(context, url);
   }
 
   Future<void> _launch(BuildContext context, Uri url) async {
     try {
-      final ok = await launchUrl(
-        url,
-        mode: LaunchMode.externalApplication,
-      );
+      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
       if (!ok && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Не удалось открыть ссылку'),
-          ),
+          const SnackBar(content: Text('Не удалось открыть ссылку')),
         );
       }
     } catch (e) {
@@ -214,7 +204,12 @@ class StretchDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildHero(theme),
+          AnimatedHeroFairy(
+            imagePaths: _fairyImages,
+            gradientColors: _gradientColors,
+            defaultIcon: _heroIcon,
+            interval: _animationInterval,
+          ),
           const SizedBox(height: 16),
           _buildBadges(theme),
           const SizedBox(height: 20),
@@ -265,35 +260,6 @@ class StretchDetailScreen extends StatelessWidget {
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  HERO
-  // ═══════════════════════════════════════════════════════════
-
-  Widget _buildHero(ThemeData theme) {
-    return Container(
-      width: double.infinity,
-      height: 180,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: _gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: _gradientColors.first.withValues(alpha: 0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Center(
-        child: Icon(_heroIcon, size: 80, color: Colors.white),
-      ),
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════
   //  БЕЙДЖИ
   // ═══════════════════════════════════════════════════════════
 
@@ -306,9 +272,7 @@ class StretchDetailScreen extends StatelessWidget {
           theme,
           icon: Icons.category_rounded,
           label: stretch.categoryLabel,
-          color: _isYoga
-              ? const Color(0xFF6C5CE7)
-              : const Color(0xFF00B894),
+          color: _isYoga ? const Color(0xFF6C5CE7) : const Color(0xFF00B894),
         ),
         _badge(
           theme,
@@ -416,8 +380,7 @@ class StretchDetailScreen extends StatelessWidget {
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  КНОПКИ ПОИСКА — 3 цветные кнопки в ряд
-  //  Долгое нажатие на «Видео» — поиск на YouTube
+  //  КНОПКИ ПОИСКА
   // ═══════════════════════════════════════════════════════════
 
   Widget _buildSearchButtons(BuildContext context, ThemeData theme) {
@@ -527,10 +490,6 @@ class StretchDetailScreen extends StatelessWidget {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════
-  //  ЛЕЙБЛЫ
-  // ═══════════════════════════════════════════════════════════
-
   String _muscleLabel(String code) {
     const map = {
       'glutes': 'ягодицы',
@@ -560,4 +519,115 @@ class StretchDetailScreen extends StatelessWidget {
     return map[code] ?? code;
   }
 }
-// ═══ ФАЙЛ stretch_detail_screen.dart ЗАВЕРШЁН ═══
+
+// ═══════════════════════════════════════════════════════════════
+// 👇 ВИДЖЕТ HERO С КАРТИНКОЙ ФЕИ И АНИМАЦИЕЙ
+// Если картинок две — переключает их. Если одна — показывает статично.
+// Если картинок нет — показывает иконку (как раньше).
+// ═══════════════════════════════════════════════════════════════
+class AnimatedHeroFairy extends StatefulWidget {
+  final List<String> imagePaths;
+  final List<Color> gradientColors;
+  final IconData defaultIcon;
+  final Duration interval;
+
+  const AnimatedHeroFairy({
+    super.key,
+    required this.imagePaths,
+    required this.gradientColors,
+    required this.defaultIcon,
+    this.interval = const Duration(milliseconds: 800),
+  });
+
+  @override
+  State<AnimatedHeroFairy> createState() => _AnimatedHeroFairyState();
+}
+
+class _AnimatedHeroFairyState extends State<AnimatedHeroFairy> {
+  Timer? _timer;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.imagePaths.length > 1) {
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(widget.interval, (t) {
+      if (mounted) {
+        setState(() {
+          _currentIndex = (_currentIndex + 1) % widget.imagePaths.length;
+        });
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(AnimatedHeroFairy old) {
+    super.didUpdateWidget(old);
+    if (old.imagePaths.join() != widget.imagePaths.join()) {
+      _currentIndex = 0;
+      if (widget.imagePaths.length > 1) {
+        _startTimer();
+      } else {
+        _timer?.cancel();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImages = widget.imagePaths.isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      height: 220,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: widget.gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: widget.gradientColors.first.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: hasImages
+          ? Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: Image.asset(
+            widget.imagePaths[_currentIndex.clamp(0, widget.imagePaths.length - 1)],
+            key: ValueKey(widget.imagePaths[_currentIndex.clamp(0, widget.imagePaths.length - 1)]),
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              debugPrint('asset error: $error'); // 👈 видно в консоли, если файл не грузится
+              return Center(
+                child: Icon(widget.defaultIcon, size: 80, color: Colors.white),
+              );
+            },
+          ),
+        ),
+      )
+          : Center(
+        child: Icon(widget.defaultIcon, size: 80, color: Colors.white),
+      ),
+    );
+  }
+}

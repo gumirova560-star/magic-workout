@@ -7,7 +7,7 @@ import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
 import '../../services/database_helper.dart';
 import '../../services/fairy_reaction_service.dart';
-import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
+import '../../widgets/header_actions_row.dart';
 import 'history_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -73,8 +73,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       List<WorkoutDay> filtered;
       if (filter == 'all') {
         filtered = _allHistory;
-      } else if (filter == 'completed') filtered = _allHistory.where((w) => w.status == 'completed').toList();
-      else filtered = _allHistory.where((w) => w.status == 'in_progress').toList();
+      } else if (filter == 'completed') {
+        filtered = _allHistory.where((w) => w.status == 'completed').toList();
+      } else {
+        filtered = _allHistory.where((w) => w.status == 'in_progress').toList();
+      }
 
       final Map<String, Map<int, List<WorkoutDay>>> grouped = {};
 
@@ -115,10 +118,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       appBar: AppBar(
         title: const Text('История'),
         actions: [
-          // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
           const HeaderActionsRow(),
-
-          // 👇 Свои кнопки экрана — экспорт и очистка истории
           IconButton(icon: const Icon(Icons.share_rounded), onPressed: _allHistory.isEmpty ? null : _exportToExcel),
           IconButton(icon: const Icon(Icons.delete_outline_rounded), onPressed: _allHistory.isEmpty ? null : _clearHistory),
         ],
@@ -205,16 +205,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                // 👇 Эффект стекла
+                color: Colors.white.withValues(alpha: 0.15),
+                // 👇 Обрезка краев
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                ),
                 child: ExpansionTile(
-                  title: Text('Неделя $weekNum', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF6C5CE7))),
-                  subtitle: Text('${days.length} тренировок', style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6), fontSize: 12)),
+                  backgroundColor: Colors.transparent,
+                  collapsedBackgroundColor: Colors.transparent,
+                  // 👇 Скругленные углы
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  title: Text(
+                      'Неделя $weekNum',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Colors.white)
+                  ),
+                  subtitle: Text(
+                      '${days.length} тренировок',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)
+                  ),
                   initiallyExpanded: false,
-                  shape: const Border(),
-                  collapsedShape: const Border(),
-                  iconColor: const Color(0xFF6C5CE7),
-                  collapsedIconColor: const Color(0xFF6C5CE7),
+                  iconColor: Colors.white,
+                  collapsedIconColor: Colors.white,
                   children: days.map((d) => _buildHistoryCard(context, d)).toList(),
                 ),
               );
@@ -242,7 +257,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildHistoryCard(BuildContext context, WorkoutDay workout) {
-    final theme = Theme.of(context);
     final isCompleted = workout.status == 'completed';
     final color = isCompleted ? const Color(0xFF00B894) : const Color(0xFFE17055);
     final icon = isCompleted ? Icons.check_circle_rounded : Icons.hourglass_bottom_rounded;
@@ -252,15 +266,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryDetailScreen(workout: workout))),
       leading: Container(
         width: 36, height: 36,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon, color: color, size: 18),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)),
+        child: Icon(icon, color: Colors.white, size: 18),
       ),
-      title: Text(workout.name, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+      title: Text(workout.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
       subtitle: Text(
         '${workout.date.day}.${workout.date.month}.${workout.date.year} · $statusText',
-        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+        style: const TextStyle(color: Colors.white70, fontSize: 12),
       ),
-      trailing: Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
+      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
     );
   }
 
@@ -278,7 +292,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
     if (confirmed != true) return;
 
-    // 👇 ПОЛНАЯ ОЧИСТКА ВСЕХ ДНЕЙ (включая скрытые плановые)
     if (_activeProfile?.id != null) {
       await DatabaseHelper.instance.deleteHistoryWorkoutDays(_activeProfile!.id!);
     }
@@ -352,4 +365,3 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 }
-// ═══ КОНЕЦ ФАЙЛА history_screen.dart ═══

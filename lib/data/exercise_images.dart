@@ -4,63 +4,88 @@ import '../widgets/fairy_glow.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // 1. ТОЧНОЕ СОВПАДЕНИЕ (Приоритет)
-// Сюда вписывай ТОЧНЫЕ названия упражнений из БД (base_exercises.dart).
-// Если картинка одна — она статична. Если две — они анимируются.
+// Здесь только те упражнения, для которых УЖЕ есть картинки.
+// Для всех остальных (которых тут нет) будет иконка гантели.
 // ═══════════════════════════════════════════════════════════════
 const Map<String, List<String>> kExactExerciseImages = {
   // ═══ ЯГОДИЦЫ ═══
-  'Ягодичный мост': ['assets/fairy/fairy_glute_bridge.png'],
-  'Ягодичный мост со штангой': ['assets/fairy/fairy_glute_bridge.png'],
-  'Хип-траст': ['assets/fairy/fairy_glute_bridge.png'],
-  'Ягодичный мост на одной ноге': ['assets/fairy/fairy_glute_bridge.png'],
-  'Ягодичный мост с резинкой (лёжа)': ['assets/fairy/fairy_glute_bridge.png'],
-  'Реверанс-выпад': ['assets/fairy/fairy_lunges.png'],
 
-  // ═══ НОГИ ═══
-  'Приседания со штангой': ['assets/fairy/fairy_squats.png'],
-  'Приседания с гантелями': ['assets/fairy/fairy_squats.png'],
-  'Приседания сумо': ['assets/fairy/fairy_squats.png'],
-  'Приседания сумо с собственным весом': ['assets/fairy/fairy_squats.png'],
-  'Приседания с резинкой над коленями': ['assets/fairy/fairy_squats.png'],
-  'Приседания плие': ['assets/fairy/fairy_squats.png'],
-  'Приседания плие с резинкой': ['assets/fairy/fairy_squats.png'],
-  'Приседания с паузой': ['assets/fairy/fairy_squats.png'],
-  'Приседания на стул': ['assets/fairy/fairy_squats.png'],
-  'Выпады вперёд с гантелями': ['assets/fairy/fairy_lunges.png'],
-  'Болгарский выпад': ['assets/fairy/fairy_lunges.png'],
+  'Ягодичный мост': [
+    'assets/fairy/fairy_bridge_1.png',
+    'assets/fairy/fairy_bridge_2.png',
+    'assets/fairy/fairy_bridge_3.png',
+    'assets/fairy/fairy_bridge_4.png',
+    'assets/fairy/fairy_bridge_5.png',
+    'assets/fairy/fairy_bridge_6.png',
+  ],
+  'Ягодичный мост со штангой': ['assets/fairy/fairy_glute_bridge_barbell.png'],
+
+  // ═══ НОГИ (ВЫПАДЫ И СТУЛЬЧИК) ═══
+  'Выпады вперёд с гантелями': ['assets/fairy/fairy_lunge_backward.png'], // 👈 добавлено .png
+  'Болгарский выпад': ['assets/fairy/fairy_bulgarian_lunge.png'],
   'Боковые выпады с гантелями': ['assets/fairy/fairy_lunges.png'],
-  'Выпады назад с гантелями': ['assets/fairy/fairy_lunges.png'],
-  'Боковые выпады с собственным весом': ['assets/fairy/fairy_lunges.png'],
-  'Обратные выпады с собственным весом': ['assets/fairy/fairy_lunges.png'],
-  'Стульчик у стены': ['assets/fairy/fairy_wall_sit.png'], // Обновили на png
+  'Выпады назад с гантелями': ['assets/fairy/fairy_lunge_backward.png'],
+  'Стульчик у стены': ['assets/fairy/fairy_wall_sit.png'],
+  'Румынская тяга со штангой': ['assets/fairy/fairy_rdl.png'],
+  'Зашагивания на платформу': ['assets/fairy/fairy_step_up.png'],
+  'Bird Dog': ['assets/fairy/fairy_bird_dog.png'],
+  // ═══ НОГИ (ПРИСЕДАНИЯ) ═══
+  'Приседания с гантелями': ['assets/fairy/fairy_squats_dumbbell.png'],
+  'Приседания со штангой': ['assets/fairy/fairy_squats.png'],
+  'Приседания сумо': ['assets/fairy/fairy_sumo_squat.png'],
+  'Приседания сумо с собственным весом': ['assets/fairy/fairy_sumo_bodyweight.png'],
 
-  // ═══ ПРЕСС ═══
+  // ═══ КАРДИО ═══
+  'Бег на месте с высоким подниманием колен': ['assets/fairy/fairy_high_knees.png'],
+  'Скалолаз (Mountain Climbers)': ['assets/fairy/fairy_climbers.png'],
+  'Скакалка': ['assets/fairy/fairy_jump_rope.png'],
+
+  // ═══ ПРЕСС / СПИНА ═══
   'Скручивания': ['assets/fairy/fairy_crunches.png'],
-  'Скручивания с резинкой': ['assets/fairy/fairy_crunches.png'],
   'Обратные скручивания': ['assets/fairy/fairy_crunches.png'],
-  'Подъём ног лёжа': ['assets/fairy/fairy_leg_raises.png'], // Новая фея
+  'Подъём ног лёжа': ['assets/fairy/fairy_leg_raises.png'],
   'Планка': ['assets/fairy/fairy_plank.png'],
-  'Боковая планка': ['assets/fairy/fairy_plank.png'],
-  'Планка с подъемом руки': ['assets/fairy/fairy_plank.png'],
-  'Боковая планка с подъемом таза': ['assets/fairy/fairy_plank.png'],
-  'Обратная планка': ['assets/fairy/fairy_plank.png'],
+  'Боковая планка': ['assets/fairy/fairy_side_plank.png'],      // упражнения
+  'Лодочка': ['assets/fairy/fairy_superman.png'],
 
   // ═══ ГРУДЬ ═══
   'Отжимания от пола': [
     'assets/fairy/fairy_pushup_up.png',
-    'assets/fairy/fairy_pushup_down.png'
-  ], // Две картинки для анимации
+    'assets/fairy/fairy_pushup_down.png',
+  ],
   'Отжимания с широкой постановкой': [
     'assets/fairy/fairy_pushup_up.png',
-    'assets/fairy/fairy_pushup_down.png'
+    'assets/fairy/fairy_pushup_down.png',
   ],
 
-  // ═══ ДЛЯ ОСТАЛЬНЫХ (добавляй сюда пути, когда сгенерируешь) ═══
-  // 'Жим штанги лёжа': ['assets/fairy/fairy_bench_press.png'],
+  // ═══ ЙОГА ═══
+  // 👇 Две фазы — виджет сам включит анимацию (медленный темп для йоги)
+  'Кошка-корова': [
+    'assets/fairy/yoga_cat.png',
+    'assets/fairy/yoga_cow.png',
+  ],
+  'Поза сфинкса': ['assets/fairy/fairy_sphinx.png'],
+  'Собака мордой вниз': ['assets/fairy/fairy_downdog.png'],
+  'Поза воина I': ['assets/fairy/fairy_warrior_1.png'],
+  'Поза воина II': ['assets/fairy/fairy_warrior_2.png'],
+  'Поза бабочки': ['assets/fairy/fairy_butterfly.png'],
+  'Поза лягушки': ['assets/fairy/fairy_frog.png'],
+  'Поза верблюда': ['assets/fairy/fairy_camel.png'],
+  'Поза лодки': ['assets/fairy/fairy_boat.png'],
+  'Поза моста': ['assets/fairy/fairy_bridge_4.png'],
+  'Боковая планка йога': ['assets/fairy/fairy_side_plank_yoga.png'],
+  'Планка йога': ['assets/fairy/fairy_plank.png'],
+  'Поза голубя': ['assets/fairy/fairy_pigeon.png'],
+  'Поза ребёнка': ['assets/fairy/fairy_child.png'],
+  'Поза трупа': ['assets/fairy/fairy_corpse.png'],
+  'Поза горы': ['assets/fairy/fairy_mountain.png'],
+  'Поза дерева': ['assets/fairy/fairy_tree.png'],
+  'Скручивание сидя': ['assets/fairy/fairy_seated_twist.png'],
 };
 
+
 // ═══════════════════════════════════════════════════════════════
-// 2. СЛОВАРЬ ДЛЯ ЧЕЛЛЕНДЖЕЙ (Используется по taskId)
+// 2. СЛОВАРЬ ДЛЯ ЕЖЕДНЕВНЫХ ЧЕЛЛЕНДЖЕЙ (Используется по taskId)
 // ═══════════════════════════════════════════════════════════════
 const Map<String, String> kExerciseImages = {
   'chair_30': 'assets/fairy/fairy_wall_sit.png',
@@ -71,6 +96,8 @@ const Map<String, String> kExerciseImages = {
   'side_lunges_60': 'assets/fairy/fairy_lunges.png',
   'glute_bridge_50': 'assets/fairy/fairy_glute_bridge.png',
   'leg_raises_50': 'assets/fairy/fairy_leg_raises.png',
+  'high_knees_100': 'assets/fairy/fairy_high_knees.png',
+  'jump_rope_100': 'assets/fairy/fairy_jump_rope.png',
 };
 
 const Map<String, String> kCircuitExerciseToTaskId = {
@@ -85,28 +112,95 @@ const Map<String, String> kCircuitExerciseToTaskId = {
 // 3. ПОИСК КАРТИНОК ДЛЯ ЭКРАНА ДЕТАЛЕЙ
 // ═══════════════════════════════════════════════════════════════
 List<String> getFairyImagesByExerciseName(String exerciseName) {
-  // 1. Сначала ищем ТОЧНОЕ совпадение
+  // Ищем ТОЛЬКО точное совпадение.
   if (kExactExerciseImages.containsKey(exerciseName)) {
     return kExactExerciseImages[exerciseName]!;
   }
 
-  // 2. Если точного нет — ищем по ключевым словам (фолбэк)
-  final lower = exerciseName.toLowerCase();
-
-  if (lower.contains('присед')) return ['assets/fairy/fairy_squats.png'];
-  if (lower.contains('отжима')) return ['assets/fairy/fairy_pushup_up.png', 'assets/fairy/fairy_pushup_down.png'];
-  if (lower.contains('скручиван')) return ['assets/fairy/fairy_crunches.png'];
-  if (lower.contains('скалолаз')) return ['assets/fairy/fairy_climbers.png'];
-  if (lower.contains('выпад')) return ['assets/fairy/fairy_lunges.png'];
-  if (lower.contains('планка')) return ['assets/fairy/fairy_plank.png'];
-  if (lower.contains('стульчик')) return ['assets/fairy/fairy_wall_sit.png'];
-  if (lower.contains('мостик') || lower.contains('мост')) return ['assets/fairy/fairy_glute_bridge.png'];
-  if (lower.contains('подъем ног') || lower.contains('подъём ног')) return ['assets/fairy/fairy_leg_raises.png'];
-
-  return []; // Если ничего не нашли
+  return [];
 }
 
-// 👇 ВИДЖЕТ ДЛЯ ЧЕЛЛЕНДЖЕЙ (С АНИМАЦИЕЙ)
+// ═══════════════════════════════════════════════════════════════
+// 4. 👇 УНИВЕРСАЛЬНЫЙ ВИДЖЕТ (1 картинка — статично,
+//    2 картинки — чередуются с анимацией)
+// ═══════════════════════════════════════════════════════════════
+class FairyExerciseImage extends StatefulWidget {
+  final List<String> assets; // 1 или 2 картинки
+  final double height;
+  final Duration interval; // темп смены фаз
+
+  const FairyExerciseImage({
+    super.key,
+    required this.assets,
+    this.height = 180,
+    this.interval = const Duration(milliseconds: 800),
+  });
+
+  @override
+  State<FairyExerciseImage> createState() => _FairyExerciseImageState();
+}
+
+class _FairyExerciseImageState extends State<FairyExerciseImage> {
+  Timer? _timer;
+  int _index = 0;
+
+  bool get _isAnimated => widget.assets.length > 1;
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(widget.interval, (t) {
+      if (mounted) {
+        setState(() => _index = (_index + 1) % widget.assets.length);
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isAnimated) _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(FairyExerciseImage old) {
+    super.didUpdateWidget(old);
+    // если список картинок сменился — сбрасываем и перезапускаем
+    if (old.assets.join() != widget.assets.join()) {
+      _index = 0;
+      if (_isAnimated) {
+        _startTimer();
+      } else {
+        _timer?.cancel();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.assets.isEmpty) return const SizedBox.shrink();
+
+    final path = widget.assets[_index.clamp(0, widget.assets.length - 1)];
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      child: GlowingFairy(
+        key: ValueKey(path),
+        asset: path,
+        size: widget.height,
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 5. ВИДЖЕТ ДЛЯ ЧЕЛЛЕНДЖЕЙ (С АНИМАЦИЕЙ)
+// ═══════════════════════════════════════════════════════════════
 class ExerciseImage extends StatefulWidget {
   final String taskId;
   final double height;
@@ -141,7 +235,9 @@ class _ExerciseImageState extends State<ExerciseImage> {
   Widget build(BuildContext context) {
     String? path;
     if (widget.taskId == 'pushups_50') {
-      path = _isUp ? 'assets/fairy/fairy_pushup_up.png' : 'assets/fairy/fairy_pushup_down.png';
+      path = _isUp
+          ? 'assets/fairy/fairy_pushup_up.png'
+          : 'assets/fairy/fairy_pushup_down.png';
     } else {
       path = kExerciseImages[widget.taskId];
     }

@@ -81,6 +81,12 @@ const Map<String, List<String>> kExactExerciseImages = {
   'Поза горы': ['assets/fairy/fairy_mountain.png'],
   'Поза дерева': ['assets/fairy/fairy_tree.png'],
   'Скручивание сидя': ['assets/fairy/fairy_seated_twist.png'],
+  'Поза кобры': ['assets/fairy/fairy_cobra.png'],
+  'Наклон вперёд сидя': ['assets/fairy/fairy_seated_forward_fold.png'],
+  'Наклон вперёд стоя': ['assets/fairy/fairy_standing_forward_fold.png'],
+  'Поза бабочки лёжа': ['assets/fairy/fairy_reclined_butterfly.png'],
+  'Ноги вверх на стене': ['assets/fairy/fairy_legs_up_wall.png'],
+  'Поза вытянутого угла': ['assets/fairy/fairy_side_angle_2.png'],
 };
 
 

@@ -5,6 +5,12 @@ enum ShareCardMode { workout, week, cycle, challenge }
 // 👇 Домен для шарящихся карточек — правится в одном месте
 const appDomain = 'magic-workout.ru';
 
+// 👇 НОВОЕ: формат ассетов феи — правится в одном месте при смене формата
+const String _fairyExt = 'webp';
+
+// 👇 НОВОЕ: единый сборщик путей к картинкам феи
+String _fairyAsset(String name) => 'assets/fairy/$name.$_fairyExt';
+
 class ShareCard extends StatelessWidget {
   final ShareCardMode mode;
   final String userName; // Оставили для совместимости, но больше не используем в тексте
@@ -149,12 +155,13 @@ class ShareCard extends StatelessWidget {
     }
   }
 
+  // 👇 ИЗМЕНЕНО: пути через единый хелпер, формат — в константе _fairyExt
   String get _fairyImage {
     switch (mode) {
-      case ShareCardMode.workout: return 'assets/fairy/fairy_happy.png';
-      case ShareCardMode.week: return 'assets/fairy/fairy_party.png';
-      case ShareCardMode.cycle: return 'assets/fairy/fairy_party.png';
-      case ShareCardMode.challenge: return 'assets/fairy/fairy_party.png';
+      case ShareCardMode.workout: return _fairyAsset('fairy_happy');
+      case ShareCardMode.week: return _fairyAsset('fairy_party');
+      case ShareCardMode.cycle: return _fairyAsset('fairy_party');
+      case ShareCardMode.challenge: return _fairyAsset('fairy_party');
     }
   }
 
@@ -387,3 +394,4 @@ class ShareCard extends StatelessWidget {
     );
   }
 }
+// ═══ КОНЕЦ ФАЙЛА share_card.dart ═══

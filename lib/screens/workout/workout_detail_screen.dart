@@ -1296,7 +1296,7 @@ Row(
 crossAxisAlignment: CrossAxisAlignment.center,
 children: [
 Image.asset(
-'assets/fairy/fairy_happy.png',
+'assets/fairy/fairy_happy.webp',
 width: 80,
 height: 80,
 fit: BoxFit.contain,

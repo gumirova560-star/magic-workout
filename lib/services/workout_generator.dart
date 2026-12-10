@@ -19,7 +19,7 @@ _random = Random(seed);
 }
 
 static const Map<String, List<String>> _zoneExpand = {
-'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet'],
+ 'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet', 'adductors'],
 'glutes': ['glutes', 'hamstrings'],
 'abs': ['abs', 'obliques', 'core'],
 'chest': ['chest'],
@@ -72,10 +72,14 @@ return excludedWords.any((w) => lower.contains(w));
 }
 
 static bool isJumpRopeName(String name) {
-final n = name.toLowerCase();
-return n.contains('скакалк') ||
-(n.contains('прыжк') && !n.contains('тумбу'));
+  final n = name.toLowerCase();
+  return n.contains('скакалк') ||
+      (n.contains('прыжк') &&
+          !n.contains('тумбу') &&
+          !n.contains('присед') &&
+          !n.contains('джеки'));
 }
+
 
 static Future<List<WorkoutDay>> generateMonthPlan(
 UserProfile profile, {

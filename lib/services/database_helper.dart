@@ -23,8 +23,8 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-  // 👇 ИЗМЕНЕНО: версия 26 → 27 (новый набор замеров: шея, бедро, голень)
-  static const int _dbVersion = 27;
+  // 👇 ИЗМЕНЕНО: версия 27 → 28 (волна 2: +11 упражнений в каталог)
+  static const int _dbVersion = 28;
   static const String _dbName = 'workout_tracker.db';
 
   Future<Database> get database async {
@@ -421,6 +421,16 @@ class DatabaseHelper {
           )
         ''');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_body_measurements_profile ON body_measurements (profile_id, month_number)');
+      } catch (_) {}
+    }
+
+    // 👇 НОВОЕ: досинк каталога (волна 2, дек 2025: +11 упражнений).
+    // Синк и вставляет недостающих, и обновляет существующих — так
+    // свежие значения family/weightMode/contraindications дотащатся
+    // и в старые записи каталога.
+    if (oldVersion < 28) {
+      try {
+        await _syncExercisesInto(db);
       } catch (_) {}
     }
   }

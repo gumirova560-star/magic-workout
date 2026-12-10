@@ -34,6 +34,9 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Фрог-памп': ExerciseMeta('glutes', ExerciseType.isolation),
   'Отведение ноги в сторону с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
   'Махи ногой назад с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+  'Боковые шаги с резинкой (Lateral Band Walk)': ExerciseMeta('glutes', ExerciseType.isolation),
+  // 👆 КОНЕЦ НОВОГО
 
   // ═══ НОГИ ═══
   'Приседания со штангой': ExerciseMeta('legs', ExerciseType.base),
@@ -63,6 +66,14 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Приседания плие с резинкой': ExerciseMeta('legs', ExerciseType.base),
   'Приседания с паузой': ExerciseMeta('legs', ExerciseType.base),
   'Приседания на стул': ExerciseMeta('legs', ExerciseType.base),
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+  'Становая тяга сумо': ExerciseMeta('legs', ExerciseType.base),
+  'Румынская тяга с гантелями': ExerciseMeta('legs', ExerciseType.base),
+  'Фронтальные приседания (Front Squat)': ExerciseMeta('legs', ExerciseType.base),
+  'Приседания с прыжком': ExerciseMeta('legs', ExerciseType.base),
+  'Сплит-приседания': ExerciseMeta('legs', ExerciseType.base),
+  'Нордические сгибания (Nordic Curl)': ExerciseMeta('legs', ExerciseType.isolation),
+  // 👆 КОНЕЦ НОВОГО
 
   'Подъёмы на носки стоя': ExerciseMeta('legs', ExerciseType.base),
   'Подъёмы на носки сидя': ExerciseMeta('legs', ExerciseType.base),
@@ -112,6 +123,9 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Маятник': ExerciseMeta('abs', ExerciseType.isolation),
   // обратная планка — упражнение на кор, а не на спину
   'Обратная планка': ExerciseMeta('abs', ExerciseType.isolation),
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+  'Ролик для пресса (Ab Wheel)': ExerciseMeta('abs', ExerciseType.base),
+  // 👆 КОНЕЦ НОВОГО
 
   // ═══ РУКИ ═══
   'Подъём гантелей на бицепс': ExerciseMeta('arms', ExerciseType.base),
@@ -130,6 +144,12 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Сгибание рук в тренажере (на бицепс)': ExerciseMeta('arms', ExerciseType.isolation),
   'Разгибание рук в тренажере (на трицепс)': ExerciseMeta('arms', ExerciseType.isolation),
   'Подъем на бицепс на нижнем блоке': ExerciseMeta('arms', ExerciseType.isolation),
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+  'Обратные сгибания на бицепс (Reverse Curl)': ExerciseMeta('arms', ExerciseType.isolation),
+  'Сгибания Зоттмана': ExerciseMeta('arms', ExerciseType.isolation),
+  'Сгибание запястий со штангой': ExerciseMeta('arms', ExerciseType.isolation),
+  'Разгибание запястий со штангой': ExerciseMeta('arms', ExerciseType.isolation),
+  // 👆 КОНЕЦ НОВОГО
 
   // ═══ ПЛЕЧИ ═══
   'Жим гантелей сидя': ExerciseMeta('shoulders', ExerciseType.base),
@@ -246,6 +266,17 @@ String getZoneLabel(String zoneCode) {
 // ═════════════════════════════════════════════════════════════
 String getExerciseFamily(String name) {
   final lower = name.toLowerCase();
+
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) — до общих веток приседаний/сгибаний 👇👇👇
+  if (lower.contains('становая тяга')) return 'hinge'; // сумо; румынская ловится ниже существующей веткой
+  if (lower.contains('боковые шаги')) return 'hip_abduction'; // одна семья с Monster Walk
+  if (lower.contains('нордические')) return 'leg_curl';
+  if (lower.contains('прыжком')) return 'squat_jump'; // до общего 'приседания'
+  if (lower.contains('сплит')) return 'lunge'; // до общего 'приседания'
+  if (lower.contains('ролик')) return 'ab_wheel';
+  if (lower.contains('зоттман') || lower.contains('обратные сгибания')) return 'bicep_curl';
+  if (lower.contains('запястий')) return 'wrist_curl'; // сгибание и разгибание — одна семья
+  // 👆 КОНЕЦ НОВОГО
 
   // Отдельные семейства для домашних тяг резинкой —
   // до общего правила back_row_horizontal, иначе слипнутся
@@ -400,6 +431,9 @@ const Set<String> _optionalWeightNames = {
   'Подъём ног в висе',
   'Подъём ног в висе на турнике (согнутые)',
   'Bird Dog', // 👈 ДОБАВЛЕНО ДЛЯ ОПЦИОНАЛЬНОГО ВЕСА
+  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+  'Сплит-приседания', // работает и без гантелей — вес опционален
+  // 👆 КОНЕЦ НОВОГО
 };
 
 const Set<String> _weightEquipment = {
@@ -482,6 +516,11 @@ const Map<String, List<String>> kContraindications = {
     'Бег на месте с высоким подниманием колен',
     // перекаты коленями при ограничении на колени не даём
     'Маятник',
+    // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+    'Фронтальные приседания (Front Squat)',
+    'Приседания с прыжком',
+    'Сплит-приседания',
+    // 👆 КОНЕЦ НОВОГО
   ],
   'back': [
     'Приседания со штангой', 'Приседания в тренажере Смита',
@@ -491,6 +530,11 @@ const Map<String, List<String>> kContraindications = {
     'Тяга штанги в наклоне', 'Тяга штанги в наклоне обратным хватом',
     'Тяга Т-грифа (T-Bar Row)', 'Тяга гантели одной рукой',
     'Тяга гантели к поясу (в наклоне)', 'Гиперэкстензия с весом',
+    // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
+    'Становая тяга сумо',
+    'Румынская тяга с гантелями',
+    'Ролик для пресса (Ab Wheel)',
+    // 👆 КОНЕЦ НОВОГО
   ],
   'shoulders': [
     'Жим гантелей сидя', 'Жим гантелей сидя (для верха груди)',
@@ -542,7 +586,7 @@ List<String> zonesBlockedByLimitations(List<String> limitations) {
 
 // ═══ ЕДИНАЯ ПРОВЕРКА ДЛЯ ЭКРАНОВ (правка 8) ═══
 const Map<String, List<String>> kZoneExpand = {
-  'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet'],
+  'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet', 'adductors'], // 👈 НОВОЕ: adductors (волна 2)
   'glutes': ['glutes', 'hamstrings'],
   'abs': ['abs', 'obliques', 'core'],
   'chest': ['chest'],

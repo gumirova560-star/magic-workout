@@ -1610,31 +1610,108 @@ duration: const Duration(seconds: 3),
 }
 }
 
-// 👇 НОВОЕ: Предлагаем сохранить тренировку в шаблоны
-if (mounted && _items.any((i) => !i.isWarmup && !i.isCoolDown)) {
-final saveTemplate = await showDialog<bool>(
-context: context,
-barrierDismissible: false,
-builder: (ctx) => AlertDialog(
-title: const Row(children: [Icon(Icons.bookmark_add_rounded, color: Color(0xFF6C5CE7)), SizedBox(width: 8), Expanded(child: Text('Отличная работа! 💪'))]),
-content: const Text('Хотите сохранить эту тренировку как шаблон, чтобы быстро возвращаться к ней в будущем?'),
-actions: [
-TextButton(
-onPressed: () => Navigator.pop(ctx, false),
-child: const Text('Нет, спасибо')
-),
-ElevatedButton(
-onPressed: () => Navigator.pop(ctx, true),
-child: const Text('Сохранить')
-),
-],
-),
-);
+// 👇 НОВОЕ: Предлагаем сохранить тренировку в шаблон — с именем и феей
+  if (mounted && _items.any((i) => !i.isWarmup && !i.isCoolDown)) {
+    // 👇 Загружаем профиль, чтобы обратиться по имени
+    final profiles = await DatabaseHelper.instance.getProfiles();
+    final name = profiles.isNotEmpty ? profiles.first.name.trim() : '';
+    final namePart = name.isEmpty ? '' : ', $name';
 
-if (saveTemplate == true && mounted) {
-await _saveAsTemplate(); // Вызываем ваш готовый метод
-}
-}
+    final saveTemplate = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 👇 Фея — с фолбэком, если ассет не загрузился
+                Image.asset(
+                  'assets/fairy/fairy_happy.webp',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 72,
+                    color: Color(0xFF6C5CE7),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 👇 Заголовок по имени: «Отличная работа, Альфия! 💪»
+                Text(
+                  'Отличная работа$namePart! 💪',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF2D3436),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Сохранить эту тренировку как шаблон, чтобы быстро возвращаться к ней в будущем?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text(
+                          'Нет, спасибо',
+                          style: TextStyle(
+                            color: Color(0xFF6C5CE7),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF6C5CE7),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Сохранить',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saveTemplate == true && mounted) {
+      await _saveAsTemplate(); // Вызываем ваш готовый метод
+    }
+  }
 
 bool isWeekComplete = false;
 bool isCycleComplete = false;

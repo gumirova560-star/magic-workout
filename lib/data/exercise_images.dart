@@ -3,107 +3,150 @@ import 'package:flutter/material.dart';
 import '../widgets/fairy_glow.dart';
 
 // ═══════════════════════════════════════════════════════════════
+// ЕДИНАЯ ТОЧКА СБОРКИ ПУТИ К АССЕТАМ ФЕЙ.
+// При смене формата картинок (png -> webp -> ...) правится
+// только эта строка. Имена файлов в картах хранятся без расширения.
+// ═══════════════════════════════════════════════════════════════
+String fairyAsset(String name) => 'assets/fairy/$name.webp';
+
+// ═══════════════════════════════════════════════════════════════
 // 1. ТОЧНОЕ СОВПАДЕНИЕ (Приоритет)
 // Здесь только те упражнения, для которых УЖЕ есть картинки.
 // Для всех остальных (которых тут нет) будет иконка гантели.
 // ═══════════════════════════════════════════════════════════════
-const Map<String, List<String>> kExactExerciseImages = {
+final Map<String, List<String>> kExactExerciseImages = {
   // ═══ ЯГОДИЦЫ ═══
 
   'Ягодичный мост': [
-    'assets/fairy/fairy_bridge_1.png',
-    'assets/fairy/fairy_bridge_2.png',
-    'assets/fairy/fairy_bridge_3.png',
-    'assets/fairy/fairy_bridge_4.png',
-    'assets/fairy/fairy_bridge_5.png',
-    'assets/fairy/fairy_bridge_6.png',
+    fairyAsset('fairy_bridge_1'),
+    fairyAsset('fairy_bridge_2'),
+    fairyAsset('fairy_bridge_3'),
+    fairyAsset('fairy_bridge_4'),
+    fairyAsset('fairy_bridge_5'),
+    fairyAsset('fairy_bridge_6'),
   ],
-  'Ягодичный мост со штангой': ['assets/fairy/fairy_glute_bridge_barbell.png'],
+  'Ягодичный мост со штангой': [fairyAsset('fairy_glute_bridge_barbell')],
+  'Румынская тяга на одной ноге': [
+    fairyAsset('fairy_single_leg_rdl'),
+  ],
 
   // ═══ НОГИ (ВЫПАДЫ И СТУЛЬЧИК) ═══
-  'Выпады вперёд с гантелями': ['assets/fairy/fairy_lunge_backward.png'], // 👈 добавлено .png
-  'Болгарский выпад': ['assets/fairy/fairy_bulgarian_lunge.png'],
-  'Боковые выпады с гантелями': ['assets/fairy/fairy_lunges.png'],
-  'Выпады назад с гантелями': ['assets/fairy/fairy_lunge_backward.png'],
-  'Стульчик у стены': ['assets/fairy/fairy_wall_sit.png'],
-  'Румынская тяга со штангой': ['assets/fairy/fairy_rdl.png'],
-  'Зашагивания на платформу': ['assets/fairy/fairy_step_up.png'],
-  'Bird Dog': ['assets/fairy/fairy_bird_dog.png'],
+  'Выпады вперёд с гантелями': [fairyAsset('fairy_lunge_backward')], // 👈 добавлено
+  'Болгарский выпад': [fairyAsset('fairy_bulgarian_lunge')],
+  'Боковые выпады с гантелями': [fairyAsset('fairy_lunges')],
+  'Боковые выпады с собственным весом': [fairyAsset('fairy_lunges')],
+  'Выпады назад с гантелями': [fairyAsset('fairy_lunge_backward')],
+  'Стульчик у стены': [fairyAsset('fairy_wall_sit')],
+  'Румынская тяга со штангой': [fairyAsset('fairy_rdl')],
+  'Зашагивания на платформу': [fairyAsset('fairy_step_up')],
+  'Bird Dog': [fairyAsset('fairy_bird_dog')],
   // ═══ НОГИ (ПРИСЕДАНИЯ) ═══
-  'Приседания с гантелями': ['assets/fairy/fairy_squats_dumbbell.png'],
-  'Приседания со штангой': ['assets/fairy/fairy_squats.png'],
-  'Приседания сумо': ['assets/fairy/fairy_sumo_squat.png'],
-  'Приседания сумо с собственным весом': ['assets/fairy/fairy_sumo_bodyweight.png'],
+  'Приседания с гантелями': [fairyAsset('fairy_squats_dumbbell')],
+  'Приседания со штангой': [fairyAsset('fairy_squats')],
+  'Приседания сумо': [fairyAsset('fairy_sumo_squat')],
+  'Приседания сумо с собственным весом': [fairyAsset('fairy_sumo_bodyweight')],
+  'Приседания плие': [fairyAsset('fairy_plie_squat_down'), // нижняя точка
+    fairyAsset('fairy_plie_squat_up'),  ],
 
+  // ═══ НОГИ (С РЕЗИНКОЙ) ═══
+  'Отведение ноги в сторону и назад с резинкой': [
+    fairyAsset('fairy_band_side_back_combined'), // 👈 Одна картинка в списке
+  ],
+  'Отведение ноги лежа на боку': [
+    fairyAsset('fairy_side_lying_leg_raise'),
+  ],
+  'Отведение ноги в сторону': [
+    fairyAsset('fairy_side_leg_raise_down'), // ноги вместе
+    fairyAsset('fairy_side_leg_raise_up'),   // нога отведена в сторону
+  ],
   // ═══ КАРДИО ═══
-  'Бег на месте с высоким подниманием колен': ['assets/fairy/fairy_high_knees.png'],
-  'Скалолаз (Mountain Climbers)': ['assets/fairy/fairy_climbers.png'],
-  'Скакалка': ['assets/fairy/fairy_jump_rope.png'],
+  'Бег на месте с высоким подниманием колен': [fairyAsset('fairy_high_knees')],
+  'Скалолаз (Mountain Climbers)': [fairyAsset('fairy_climbers')],
+  'Скакалка': [fairyAsset('fairy_jump_rope')],
 
   // ═══ ПРЕСС / СПИНА ═══
-  'Скручивания': ['assets/fairy/fairy_crunches.png'],
-  'Обратные скручивания': ['assets/fairy/fairy_crunches.png'],
-  'Подъём ног лёжа': ['assets/fairy/fairy_leg_raises.png'],
-  'Планка': ['assets/fairy/fairy_plank.png'],
-  'Боковая планка': ['assets/fairy/fairy_side_plank.png'],      // упражнения
-  'Лодочка': ['assets/fairy/fairy_superman.png'],
+  'Скручивания': [fairyAsset('fairy_crunches')],
+  'Обратные скручивания': [fairyAsset('fairy_crunches')],
+  'Подъём ног лёжа': [fairyAsset('fairy_leg_raises')],
+  'Планка': [fairyAsset('fairy_plank')],
+  'Боковая планка': [fairyAsset('fairy_side_plank')], // упражнения
+  'Лодочка': [fairyAsset('fairy_superman')],
 
   // ═══ ГРУДЬ ═══
   'Отжимания от пола': [
-    'assets/fairy/fairy_pushup_up.png',
-    'assets/fairy/fairy_pushup_down.png',
+    fairyAsset('fairy_pushup_up'),
+    fairyAsset('fairy_pushup_down'),
   ],
   'Отжимания с широкой постановкой': [
-    'assets/fairy/fairy_pushup_up.png',
-    'assets/fairy/fairy_pushup_down.png',
+    fairyAsset('fairy_pushup_up'),
+    fairyAsset('fairy_pushup_down'),
+  ],
+  'Сведение рук в тренажёре': [
+    fairyAsset('fairy_pec_deck'),
+  ],
+  // ═══ ПЛЕЧИ ═══
+  'Жим гантелей сидя': [
+    fairyAsset('fairy_shoulder_press_up'),
+    fairyAsset('fairy_shoulder_press_down'),
+  ],
+  'Разведения гантелей в стороны': [
+    fairyAsset('fairy_lateral_raise_down'), // руки вдоль корпуса
+    fairyAsset('fairy_lateral_raise_up'),   // руки на уровне плеч
+  ],
+  'Тяга гантели одной рукой': [
+    fairyAsset('fairy_dumbbell_row_down'), // рука прямая, гантель внизу
+    fairyAsset('fairy_dumbbell_row_up'),   // гантель у пояса
+  ],
+  'Подъём гантелей на бицепс': [
+    fairyAsset('fairy_bicep_curl_down'), // руки вдоль корпуса
+    fairyAsset('fairy_bicep_curl_up'),   // гантели у плеч
   ],
 
   // ═══ ЙОГА ═══
   // 👇 Две фазы — виджет сам включит анимацию (медленный темп для йоги)
   'Кошка-корова': [
-    'assets/fairy/yoga_cat.png',
-    'assets/fairy/yoga_cow.png',
+    fairyAsset('yoga_cat'),
+    fairyAsset('yoga_cow'),
   ],
-  'Поза сфинкса': ['assets/fairy/fairy_sphinx.png'],
-  'Собака мордой вниз': ['assets/fairy/fairy_downdog.png'],
-  'Поза воина I': ['assets/fairy/fairy_warrior_1.png'],
-  'Поза воина II': ['assets/fairy/fairy_warrior_2.png'],
-  'Поза бабочки': ['assets/fairy/fairy_butterfly.png'],
-  'Поза лягушки': ['assets/fairy/fairy_frog.png'],
-  'Поза верблюда': ['assets/fairy/fairy_camel.png'],
-  'Поза лодки': ['assets/fairy/fairy_boat.png'],
-  'Поза моста': ['assets/fairy/fairy_bridge_4.png'],
-  'Боковая планка йога': ['assets/fairy/fairy_side_plank_yoga.png'],
-  'Планка йога': ['assets/fairy/fairy_plank.png'],
-  'Поза голубя': ['assets/fairy/fairy_pigeon.png'],
-  'Поза ребёнка': ['assets/fairy/fairy_child.png'],
-  'Поза трупа': ['assets/fairy/fairy_corpse.png'],
-  'Поза горы': ['assets/fairy/fairy_mountain.png'],
-  'Поза дерева': ['assets/fairy/fairy_tree.png'],
-  'Скручивание сидя': ['assets/fairy/fairy_seated_twist.png'],
-  'Поза кобры': ['assets/fairy/fairy_cobra.png'],
-  'Наклон вперёд сидя': ['assets/fairy/fairy_seated_forward_fold.png'],
-  'Наклон вперёд стоя': ['assets/fairy/fairy_standing_forward_fold.png'],
-  'Поза бабочки лёжа': ['assets/fairy/fairy_reclined_butterfly.png'],
-  'Ноги вверх на стене': ['assets/fairy/fairy_legs_up_wall.png'],
-  'Поза вытянутого угла': ['assets/fairy/fairy_side_angle_2.png'],
+  'Поза сфинкса': [fairyAsset('fairy_sphinx')],
+  'Собака мордой вниз': [fairyAsset('fairy_downdog')],
+  'Поза воина I': [fairyAsset('fairy_warrior_1')],
+  'Поза воина II': [fairyAsset('fairy_warrior_2')],
+  'Поза бабочки': [fairyAsset('fairy_butterfly')],
+  'Поза лягушки': [fairyAsset('fairy_frog')],
+  'Поза верблюда': [fairyAsset('fairy_camel')],
+  'Поза лодки': [fairyAsset('fairy_boat')],
+  'Поза моста': [fairyAsset('fairy_bridge_4')],
+  'Боковая планка йога': [fairyAsset('fairy_side_plank_yoga')],
+  'Планка йога': [fairyAsset('fairy_plank')],
+  'Поза голубя': [fairyAsset('fairy_pigeon')],
+  'Поза ребёнка': [fairyAsset('fairy_child')],
+  'Поза трупа': [fairyAsset('fairy_corpse')],
+  'Поза горы': [fairyAsset('fairy_mountain')],
+  'Поза дерева': [fairyAsset('fairy_tree')],
+  'Скручивание сидя': [fairyAsset('fairy_seated_twist')],
+  'Поза кобры': [fairyAsset('fairy_cobra')],
+  'Наклон вперёд сидя': [fairyAsset('fairy_seated_forward_fold')],
+  'Наклон вперёд стоя': [fairyAsset('fairy_standing_forward_fold')],
+  'Поза бабочки лёжа': [fairyAsset('fairy_reclined_butterfly')],
+  'Ноги вверх на стене': [fairyAsset('fairy_legs_up_wall')],
+  'Поза вытянутого угла': [fairyAsset('fairy_side_angle_2')],
 };
-
 
 // ═══════════════════════════════════════════════════════════════
 // 2. СЛОВАРЬ ДЛЯ ЕЖЕДНЕВНЫХ ЧЕЛЛЕНДЖЕЙ (Используется по taskId)
 // ═══════════════════════════════════════════════════════════════
-const Map<String, String> kExerciseImages = {
-  'chair_30': 'assets/fairy/fairy_wall_sit.png',
-  'plank_180': 'assets/fairy/fairy_plank.png',
-  'mountain_climbers_80': 'assets/fairy/fairy_climbers.png',
-  'squats_100': 'assets/fairy/fairy_squats.png',
-  'crunches_100': 'assets/fairy/fairy_crunches.png',
-  'side_lunges_60': 'assets/fairy/fairy_lunges.png',
-  'glute_bridge_50': 'assets/fairy/fairy_glute_bridge.png',
-  'leg_raises_50': 'assets/fairy/fairy_leg_raises.png',
-  'high_knees_100': 'assets/fairy/fairy_high_knees.png',
-  'jump_rope_100': 'assets/fairy/fairy_jump_rope.png',
+final Map<String, String> kExerciseImages = {
+  'chair_30': fairyAsset('fairy_wall_sit'),
+  'plank_180': fairyAsset('fairy_plank'),
+  'mountain_climbers_80': fairyAsset('fairy_climbers'),
+  'squats_100': fairyAsset('fairy_squats'),
+  'crunches_100': fairyAsset('fairy_crunches'),
+  'side_lunges_60': fairyAsset('fairy_lunges'),
+  'glute_bridge_50': fairyAsset('fairy_bridge_4'),
+  'leg_raises_50': fairyAsset('fairy_leg_raises'),
+  'high_knees_100': fairyAsset('fairy_high_knees'),
+  'jump_rope_100': fairyAsset('fairy_jump_rope'),
 };
 
 const Map<String, String> kCircuitExerciseToTaskId = {
@@ -242,8 +285,8 @@ class _ExerciseImageState extends State<ExerciseImage> {
     String? path;
     if (widget.taskId == 'pushups_50') {
       path = _isUp
-          ? 'assets/fairy/fairy_pushup_up.png'
-          : 'assets/fairy/fairy_pushup_down.png';
+          ? fairyAsset('fairy_pushup_up')
+          : fairyAsset('fairy_pushup_down');
     } else {
       path = kExerciseImages[widget.taskId];
     }
@@ -260,3 +303,4 @@ class _ExerciseImageState extends State<ExerciseImage> {
     );
   }
 }
+// ═══ КОНЕЦ ФАЙЛА exercise_images.dart ═══

@@ -17,18 +17,48 @@ class GlowingFairy extends StatelessWidget {
     this.glowRadius = 10,
   });
 
+  // 👇 Выносим загрузку картинки в отдельный метод, чтобы не дублировать код
+  Widget _buildFairyImage() {
+    return Image.asset(
+      asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) {
+        // 👇 ЛОГИКА ОТКАТА: если сезонной картинки нет,
+        // убираем из названия _winter, _summer, _spring или _autumn
+        final fallbackPath = asset.replaceFirst(
+            RegExp(r'_(winter|summer|spring|autumn)\.png$'),
+            '.png'
+        );
+
+        // Если путь изменился (то есть мы пытались загрузить сезонную версию)
+        if (fallbackPath != asset) {
+          return Image.asset(
+            fallbackPath, // 👈 Грузим базовую (fairy_happy.png)
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            // Если и базовой нет — показываем иконку
+            errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome, size: 40, color: Colors.purple),
+          );
+        }
+
+        // Если путь не изменился (базовой тоже нет) — показываем иконку
+        return const Icon(Icons.auto_awesome, size: 40, color: Colors.purple);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // 👇 Создаем виджет картинки один раз
+    final base = _buildFairyImage();
+
     if (!isDark) {
-      return Image.asset(
-        asset,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) =>
-        const Icon(Icons.auto_awesome, size: 40, color: Colors.purple),
-      );
+      return base;
     }
 
     const whiteFilter = ColorFilter.matrix([
@@ -37,13 +67,6 @@ class GlowingFairy extends StatelessWidget {
       0, 0, 0, 0, 255, // B → белый
       0, 0, 0, 1, 0,   // альфа сохраняем
     ]);
-
-    final base = Image.asset(
-      asset,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-    );
 
     return Stack(
       clipBehavior: Clip.none,

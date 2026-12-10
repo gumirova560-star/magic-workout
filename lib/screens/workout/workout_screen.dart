@@ -22,6 +22,7 @@ import 'custom_workout_builder_screen.dart';
 import '../../widgets/daily_challenge_card.dart';
 import '../../widgets/header_actions_row.dart';
 import '../../services/energy_service.dart';
+import '../../widgets/fairy_image.dart'; // 👈 ДОБАВЛЕН ИМПОРТ
 
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
@@ -237,12 +238,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Image.asset(
-                    'assets/fairy/fairy_happy.png',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.contain,
-                  ),
+                  // 👇 ЗАМЕНЕНО НА FairyImage
+                  const FairyImage(mood: FairyMood.happy, size: 80),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -342,7 +339,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             builder: (ctx) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               title: Row(children: [
-                Image.asset(FairyMood.party.asset, width: 44, height: 44, fit: BoxFit.contain),
+                // 👇 ЗАМЕНЕНО НА FairyImage
+                const FairyImage(mood: FairyMood.party, size: 44),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Пора расти! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
               ]),
@@ -383,7 +381,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             builder: (ctx) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               title: Row(children: [
-                Image.asset(FairyMood.think.asset, width: 44, height: 44, fit: BoxFit.contain),
+                // 👇 ЗАМЕНЕНО НА FairyImage
+                const FairyImage(mood: FairyMood.think, size: 44),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Пора обновить базы! 🧚‍♀️', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
               ]),
@@ -435,7 +434,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   Future<void> _generateExtraDay() async {
     if (_activeProfile == null) return;
 
-    // 👇 ЗАЩИТА: нет ли уже внеплановой на сегодня
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final existingToday = await DatabaseHelper.instance.getWorkoutDaysBetween(
@@ -1284,7 +1282,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final hasPlan = _monthDays.isNotEmpty;
     return Column(
       children: [
-        // 👇 ПЕРВЫЙ РЯД: Большие кнопки (План и Йога)
         Row(
           children: [
             Expanded(
@@ -1314,8 +1311,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           ],
         ),
         const SizedBox(height: 12),
-
-        // 👇 ВТОРОЙ РЯД: Три маленькие кнопки в один ряд
         Row(
           children: [
             Expanded(

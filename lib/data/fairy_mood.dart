@@ -1,3 +1,7 @@
+import '../../services/fairy_theme_service.dart'; // 👈 Импорт сервиса (проверьте путь, если папки лежат иначе)
+
+
+import 'exercise_images.dart';
 /// Эмоции феи — определяют, какую картинку показывать.
 enum FairyMood {
   happy,   // 😊 обычная фраза
@@ -9,21 +13,34 @@ enum FairyMood {
 }
 
 extension FairyMoodAsset on FairyMood {
-  /// Путь к картинке для эмоции.
+
+  /// 👇 БАЗОВЫЙ ПУТЬ (Спортивная/обычная одежда)
+  /// Используется везде, где переодевать фею не нужно (например, упражнения)
+  /// Расширение (.webp) добавляет единый хелпер fairyAsset —
+  /// точка смены формата одна на весь проект.
   String get asset {
     switch (this) {
       case FairyMood.happy:
-        return 'assets/fairy/fairy_happy.png';
+        return fairyAsset('fairy_happy');
       case FairyMood.wink:
-        return 'assets/fairy/fairy_wink.png';
+        return fairyAsset('fairy_wink');
       case FairyMood.think:
-        return 'assets/fairy/fairy_think.png';
+        return fairyAsset('fairy_think');
       case FairyMood.party:
-        return 'assets/fairy/fairy_party.png';
+        return fairyAsset('fairy_party');
       case FairyMood.sleepy:
-        return 'assets/fairy/fairy_sleepy.png';
+        return fairyAsset('fairy_sleepy');
       case FairyMood.yoga:
-        return 'assets/fairy/fairy_yoga.png'; // ⚠️ Убедись, что эта картинка есть в assets/fairy/
+        return fairyAsset('fairy_yoga');
     }
   }
+
+  /// 👇 СЕЗОННЫЙ ПУТЬ (Автоматически подставляет суффикс сезона: _winter, _summer и т.д.)
+  /// Используется для маскота (приветствие, шпаргалка, пузыри).
+  /// ⚠️ fairy_theme_service.dart должен собирать суффикс БЕЗ привязки
+  /// к строке ".png" — см. правку в самом сервисе.
+  String get seasonAsset {
+    return FairyThemeService.getMascotAsset(asset);
+  }
 }
+// ═══ КОНЕЦ ФАЙЛА fairy_mood.dart ═══

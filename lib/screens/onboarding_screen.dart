@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/fairy_phrases.dart';
+import '../data/exercise_images.dart'; // 👈 НОВОЕ: единый хелпер fairyAsset
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onFinish;
@@ -62,7 +63,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         );
       },
       child: Image.asset(
-        'assets/fairy/fairy_happy.png',
+        fairyAsset('fairy_happy'), // 👈 ИЗМЕНЕНО: путь собирается хелпером
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => const Icon(
           Icons.auto_awesome,

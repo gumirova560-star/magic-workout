@@ -161,7 +161,7 @@ class _FairyBubbleState extends State<FairyBubble> {
               ),
             ),
             GlowingFairy(
-              asset: _mood.asset,
+              asset: _mood.seasonAsset, // 👈 ИЗМЕНЕНО НА seasonAsset
               size: 160,
               glowRadius: 10,
             ),

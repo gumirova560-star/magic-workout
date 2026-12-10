@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/user_profile.dart';
+import '../../data/fairy_mood.dart'; // 👈 ДОБАВЛЕН ИМПОРТ
+import '../../widgets/fairy_image.dart'; // 👈 ДОБАВЛЕН ИМПОРТ
 
 class TrainerScreen extends StatefulWidget {
   final UserProfile? profile;
@@ -108,7 +110,8 @@ class _TrainerScreenState extends State<TrainerScreen> {
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: Row(children: [
-            Image.asset('assets/fairy/fairy_happy.png', width: 40, height: 40),
+            // 👇 ЗАМЕНЕНО НА FairyImage
+            const FairyImage(mood: FairyMood.happy, size: 40),
             const SizedBox(width: 8),
             const Expanded(child: Text('Спасибо!')),
           ]),
@@ -551,7 +554,8 @@ class _TrainerScreenState extends State<TrainerScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Image.asset('assets/fairy/fairy_wink.png', width: 90, height: 90, fit: BoxFit.contain),
+          // 👇 ЗАМЕНЕНО НА FairyImage
+          const FairyImage(mood: FairyMood.wink, size: 90),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -754,13 +758,8 @@ class _TrainerScreenState extends State<TrainerScreen> {
     return Center(
       child: Column(
         children: [
-          Image.asset(
-            'assets/fairy/fairy_happy.png',
-            width: 110,
-            height: 110,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Icon(Icons.auto_awesome_rounded, size: 48, color: theme.colorScheme.primary),
-          ),
+          // 👇 ЗАМЕНЕНО НА FairyImage
+          const FairyImage(mood: FairyMood.happy, size: 110),
           const SizedBox(height: 10),
           Text(
             'С заботой о тебе,\nтвоя Фея',

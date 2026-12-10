@@ -14,6 +14,10 @@ import '../../services/fairy_reaction_service.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
+/// Единая точка сборки пути к ассетам сада.
+/// При смене формата картинок (png -> webp -> ...) правится только эта строка.
+String _flowerAsset(String name) => 'assets/flowers/$name.webp';
+
 class GardenScreen extends StatefulWidget {
   final int profileId;
   const GardenScreen({super.key, required this.profileId});
@@ -34,7 +38,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
   bool _isCapturing = false;
 
-  // 👇 размеры вьюпорта и защита от гонки клампинга
+  // размеры вьюпорта и защита от гонки клампинга
   double _viewportW = 0;
   double _viewportH = 0;
   bool _clamping = false;
@@ -139,12 +143,21 @@ class _GardenScreenState extends State<GardenScreen> {
 
       setState(() => _isCapturing = false);
 
+      // Иконка приложения оставлена в PNG: она нужна системе
+      // (лаунчер, стор) и в webp выгоды не даёт.
       final iconBytes = await rootBundle.load('assets/icon/icon.png');
       final iconCodec =
       await ui.instantiateImageCodec(iconBytes.buffer.asUint8List());
       final iconImage = (await iconCodec.getNextFrame()).image;
 
-      final fairyBytes = await rootBundle.load(FairyMood.wink.asset);
+      // Безопасная загрузка сезонной феи (пути живут в fairy_mood.dart)
+      ByteData fairyBytes;
+      try {
+        fairyBytes = await rootBundle.load(FairyMood.wink.seasonAsset);
+      } catch (_) {
+        fairyBytes = await rootBundle.load(FairyMood.wink.asset);
+      }
+
       final fairyCodec =
       await ui.instantiateImageCodec(fairyBytes.buffer.asUint8List());
       final fairyImage = (await fairyCodec.getNextFrame()).image;
@@ -543,28 +556,28 @@ class _GardenScreenState extends State<GardenScreen> {
                     child: Column(
                       children: [
                         _buildBuyTile(ctx, index, 'Посадить лотос', '15',
-                            'flower_normal.png', 'normal'),
+                            'flower_normal', 'normal'),
                         const Divider(height: 1),
                         _buildBuyTile(ctx, index, 'Тропинка', '10',
-                            'stone.png', 'stone'),
+                            'stone', 'stone'),
                         _buildBuyTile(ctx, index, 'Скамейка', '20',
-                            'bench.png', 'bench'),
+                            'bench', 'bench'),
                         _buildBuyTile(ctx, index, 'Цветущий куст', '25',
-                            'bush.png', 'bush'),
+                            'bush', 'bush'),
                         _buildBuyTile(ctx, index, 'Качели', '30',
-                            'swing.png', 'swing'),
+                            'swing', 'swing'),
                         _buildBuyTile(ctx, index, 'Беседка', '40',
-                            'pavilion.png', 'pavilion'),
+                            'pavilion', 'pavilion'),
                         _buildBuyTile(ctx, index, 'Фонтан', '50',
-                            'fountain.png', 'fountain'),
+                            'fountain', 'fountain'),
                         _buildBuyTile(ctx, index, 'Волшебное дерево', '60',
-                            'tree.png', 'tree'),
+                            'tree', 'tree'),
                         _buildBuyTile(ctx, index, 'Волшебный фонарь', '70',
-                            'lamp.png', 'lamp'),
+                            'lamp', 'lamp'),
                         _buildBuyTile(ctx, index, 'Магический пруд', '80',
-                            'pond.png', 'pond'),
+                            'pond', 'pond'),
                         _buildBuyTile(ctx, index, 'Розовая арка', '100',
-                            'arch.png', 'arch'),
+                            'arch', 'arch'),
                         const SizedBox(height: 20),
                       ],
                     ),
@@ -582,7 +595,7 @@ class _GardenScreenState extends State<GardenScreen> {
       String price, String image, String type) {
     return ListTile(
       leading: Image.asset(
-        'assets/flowers/$image',
+        _flowerAsset(image),
         width: 40,
         height: 40,
         cacheWidth: 80,
@@ -615,27 +628,28 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 
+  // Имена файлов без расширения: формат добавляет _flowerAsset.
   static const Map<String, ({String image, double? overflow, double drag})>
   _itemVisuals = {
-    'normal': (image: 'flower_normal.png', overflow: null, drag: 38),
-    'legendary': (image: 'flower_gold.png', overflow: null, drag: 38),
-    'wilted': (image: 'flower_wilted.png', overflow: null, drag: 38),
-    'stone': (image: 'stone.png', overflow: null, drag: 38),
-    'bush': (image: 'bush.png', overflow: 80, drag: 80),
-    'bench': (image: 'bench.png', overflow: 85, drag: 85),
-    'swing': (image: 'swing.png', overflow: 90, drag: 90),
-    'fountain': (image: 'fountain.png', overflow: 100, drag: 100),
-    'lamp': (image: 'lamp.png', overflow: 90, drag: 130),
-    'pavilion': (image: 'pavilion.png', overflow: 110, drag: 110),
-    'tree': (image: 'tree.png', overflow: 120, drag: 120),
-    'pond': (image: 'pond.png', overflow: 120, drag: 120),
-    'arch': (image: 'arch.png', overflow: 130, drag: 130),
+    'normal': (image: 'flower_normal', overflow: null, drag: 38),
+    'legendary': (image: 'flower_gold', overflow: null, drag: 38),
+    'wilted': (image: 'flower_wilted', overflow: null, drag: 38),
+    'stone': (image: 'stone', overflow: null, drag: 38),
+    'bush': (image: 'bush', overflow: 80, drag: 80),
+    'bench': (image: 'bench', overflow: 85, drag: 85),
+    'swing': (image: 'swing', overflow: 90, drag: 90),
+    'fountain': (image: 'fountain', overflow: 100, drag: 100),
+    'lamp': (image: 'lamp', overflow: 90, drag: 130),
+    'pavilion': (image: 'pavilion', overflow: 110, drag: 110),
+    'tree': (image: 'tree', overflow: 120, drag: 120),
+    'pond': (image: 'pond', overflow: 120, drag: 120),
+    'arch': (image: 'arch', overflow: 130, drag: 130),
   };
 
   Widget _getItemImage(String type) {
     Widget buildImage(String fileName) {
       return Image.asset(
-        'assets/flowers/$fileName',
+        _flowerAsset(fileName),
         fit: BoxFit.contain,
         errorBuilder: (context, error, stackTrace) =>
         const Icon(Icons.broken_image, color: Colors.red, size: 30),
@@ -644,9 +658,9 @@ class _GardenScreenState extends State<GardenScreen> {
 
     if (type == 'stone') {
       return Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           image: DecorationImage(
-            image: AssetImage('assets/flowers/stone.png'),
+            image: AssetImage(_flowerAsset('stone')),
             fit: BoxFit.fill,
           ),
         ),
@@ -654,7 +668,7 @@ class _GardenScreenState extends State<GardenScreen> {
     }
 
     final visuals = _itemVisuals[type];
-    if (visuals == null) return buildImage('flower_normal.png');
+    if (visuals == null) return buildImage('flower_normal');
 
     if (visuals.overflow != null) {
       if (type == 'lamp') {
@@ -882,7 +896,6 @@ class _GardenScreenState extends State<GardenScreen> {
         color: _backdropColor,
         child: Column(
           children: [
-            // 👇 ФИКС: убрали if (!_isCapturing), чтобы экран не прыгал
             Container(
               width: double.infinity,
               color: const Color(0xFF6C5CE7),
@@ -941,7 +954,6 @@ class _GardenScreenState extends State<GardenScreen> {
                     child: SizedBox(
                       width: gardenW,
                       height: gardenH,
-                      // 👇 ФИКС: Оборачиваем в RepaintBoundary для скриншота
                       child: RepaintBoundary(
                         key: _gardenKey,
                         child: Stack(
@@ -953,9 +965,9 @@ class _GardenScreenState extends State<GardenScreen> {
                                   child: Container(
                                     width: gardenW / 0.6,
                                     height: gardenH / 0.6,
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       image: DecorationImage(
-                                        image: AssetImage('assets/flowers/grass_bg.png'),
+                                        image: AssetImage(_flowerAsset('grass_bg')),
                                         repeat: ImageRepeat.repeat,
                                       ),
                                     ),

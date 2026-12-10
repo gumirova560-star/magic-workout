@@ -14,6 +14,7 @@ import 'services/theme_service.dart';
 import 'services/database_helper.dart';
 import 'services/fairy_reaction_service.dart';
 import 'services/notification_service.dart';
+import 'services/fairy_theme_service.dart'; // 👈 ДОБАВЛЕН ИМПОРТ СЕРВИСА СКИНОВ
 import 'theme/app_theme.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -32,8 +33,9 @@ Future<void> main() async {
   // 👇 Прогреваем иконку сада ДО запуска UI —
   // скачивание стартует до Firebase и БД, поэтому к первому кадру
   // файл уже в памяти, и иконка не «догоняет» интерфейс в Safari.
+  // 👇 Формат обновлён на .webp (все ассеты переведены с png на webp).
   try {
-    final iconBytes = await rootBundle.load('assets/flowers/garden_icon.png');
+    final iconBytes = await rootBundle.load('assets/flowers/garden_icon.webp');
     preloadedImages['garden_icon'] =
         MemoryImage(iconBytes.buffer.asUint8List());
   } catch (e) {
@@ -60,6 +62,9 @@ Future<void> main() async {
 
   // Инициализируем БД до запуска приложения
   await DataInitializer.initialize();
+
+  // 👇 ИНИЦИАЛИЗАЦИЯ СЕЗОННЫХ СКИНОВ ФЕИ
+  await FairyThemeService.init();
 
   runApp(const MyApp());
 }

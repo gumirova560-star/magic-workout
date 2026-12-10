@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // 👈 НОВОЕ: для очистки ключей
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/database_helper.dart';
 import '../../services/theme_service.dart';
-import '../../services/fairy_reaction_service.dart'; // 👈 НОВОЕ: сброс феи при удалении
-import '../../widgets/header_actions_row.dart'; // 👇 НОВОЕ: общий ряд кнопок в шапке
+import '../../services/fairy_reaction_service.dart';
+import '../../services/fairy_theme_service.dart'; // 👈 НОВЫЙ ИМПОРТ
+import '../../widgets/header_actions_row.dart';
 import '../achievements/achievements_screen.dart';
 import '../profiles/profiles_screen.dart';
-// 👇 ФИКС БАГА 5: живые счётчики из библиотек контента
-// (экран лежит в lib/screens/.../ — два ../ поднимают до lib/)
 import '../../data/exercises_data.dart';
 import '../../data/stretches_data.dart';
 import '../../data/yoga_data.dart';
@@ -22,6 +21,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   ThemeMode _themeMode = ThemeMode.system;
+  String _fairySkin = 'default'; // 👈 НОВОЕ
   bool _loading = true;
 
   @override
@@ -32,8 +32,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSettings() async {
     final mode = await ThemeService.loadThemeMode();
+    // 👇 Загружаем текущий скин феи
+    final savedSkin = await SharedPreferences.getInstance().then((p) => p.getString('fairy_skin'));
+
     setState(() {
       _themeMode = mode;
+      _fairySkin = savedSkin ?? FairyThemeService.currentSkin;
       _loading = false;
     });
   }
@@ -43,6 +47,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _themeMode = mode);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Тема: ${ThemeService.getThemeModeLabel(mode)}')));
+  }
+
+  // 👇 НОВЫЙ МЕТОД ДЛЯ СМЕНЫ СКИНА
+  Future<void> _changeFairySkin(String skin) async {
+    await FairyThemeService.setSkin(skin);
+    setState(() => _fairySkin = skin);
+    if (!mounted) return;
+
+    String label = 'Базовая';
+    if (skin == 'winter') label = 'Зимняя ❄️';
+    if (skin == 'spring') label = 'Весенняя 🌸';
+    if (skin == 'summer') label = 'Летняя ☀️';
+    if (skin == 'autumn') label = 'Осенняя 🍂';
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Образ феи изменён: $label')));
   }
 
   Future<void> _clearHistory() async {
@@ -65,7 +84,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('История очищена')));
   }
 
-
   Future<void> _deleteProfile() async {
     final profiles = await DatabaseHelper.instance.getProfiles();
     if (profiles.isEmpty) return;
@@ -86,9 +104,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await DatabaseHelper.instance.deleteProfile(p.id!);
     }
 
-    // 👇 НОВОЕ: чистим SharedPreferences — стики («3 недели подряд»),
-    // челленджи дня, прогресс, аватары (pref:-ключи) и активный профиль.
-    // Тему не трогаем — она общая для приложения.
     final prefs = await SharedPreferences.getInstance();
     final keys = prefs.getKeys().toList();
     for (final key in keys) {
@@ -96,19 +111,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await prefs.remove(key);
     }
 
-    // Сбрасываем состояние феи — иначе она приветствует удалённого человека
     await FairyReactionService().setActiveProfile(null, null);
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Профиль удалён')));
   }
 
-  // 👇 ФИКС БАГА 5: все цифры считаются из библиотек вживую,
-  // а не захардкожены — при изменении контента счётчики всегда верны
   void _showAbout() {
     final exercises = getExercisesData();
-    // По уникальным названиям: Dead Bug, Bird Dog и Вакуум повторяются
-    // в разных частях библиотеки — без дедупликации цифра была бы завышена
     final exerciseCount = exercises.map((e) => e.name).toSet().length;
 
     final stretches = getStretchesData();
@@ -118,8 +128,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .length;
     final breathingCount = stretches.where((s) => s.muscleGroup == 'breathing').length;
     final warmupCount = stretches.where((s) => s.category == 'warmup').length;
-
-    // Йога-сессии — из yoga_data.dart
     final yogaSessions = getYogaSessionsData().length;
 
     showAboutDialog(
@@ -163,7 +171,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Настройки'),
-        // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
         actions: const [
           HeaderActionsRow(),
         ],
@@ -195,7 +202,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 24),
 
-          // ═══ ТЕМА ═══
+          // ═══ ОФОРМЛЕНИЕ ═══
           _sectionTitle(context, 'Оформление'),
           _buildCard(
             context,
@@ -203,6 +210,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
               RadioListTile<ThemeMode>(value: ThemeMode.system, groupValue: _themeMode, onChanged: (v) => _changeTheme(v!), title: const Text('Системная'), subtitle: const Text('Как в телефоне'), secondary: const Icon(Icons.brightness_auto_rounded)),
               RadioListTile<ThemeMode>(value: ThemeMode.light, groupValue: _themeMode, onChanged: (v) => _changeTheme(v!), title: const Text('Светлая'), secondary: const Icon(Icons.light_mode_rounded)),
               RadioListTile<ThemeMode>(value: ThemeMode.dark, groupValue: _themeMode, onChanged: (v) => _changeTheme(v!), title: const Text('Тёмная'), secondary: const Icon(Icons.dark_mode_rounded)),
+
+              const Divider(height: 1),
+
+              // 👇 НОВАЯ НАСТРОЙКА СКИНА ФЕИ
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: const Color(0xFFE84393).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.face_retouching_natural_rounded, color: Color(0xFFE84393), size: 20),
+                ),
+                title: const Text('Образ Феи'),
+                subtitle: Text(_fairySkin == 'default' ? 'Базовая' :
+                _fairySkin == 'winter' ? 'Зимняя ❄️' :
+                _fairySkin == 'summer' ? 'Летняя ☀️' :
+                _fairySkin == 'spring' ? 'Весенняя 🌸' : 'Осенняя 🍂'),
+                trailing: DropdownButton<String>(
+                  value: _fairySkin,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: 'default', child: Text('Базовая')),
+                    DropdownMenuItem(value: 'winter', child: Text('Зимняя ❄️')),
+                    DropdownMenuItem(value: 'spring', child: Text('Весенняя 🌸')),
+                    DropdownMenuItem(value: 'summer', child: Text('Летняя ☀️')),
+                    DropdownMenuItem(value: 'autumn', child: Text('Осенняя 🍂')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) _changeFairySkin(val);
+                  },
+                ),
+              ),
             ],
           ),
 

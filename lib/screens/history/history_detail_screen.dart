@@ -36,14 +36,29 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
     final stMap = <int, Stretch>{};
     final setsMap = <int, List<WorkoutSet>>{};
 
-    // 👇 ГРУППИРУЕМ ПО НАЗВАНИЮ, ЧТОБЫ НАЙТИ ДУБЛИКАТЫ
+    // 👇 ГРУППИРУЕМ ПО НАЗВАНИЮ, ЧТОБЫ НАЙТИ ДУБЛИКАТЫ УПРАЖНЕНИЙ
     final Map<String, List<WorkoutExercise>> groupedExs = {};
 
     for (final we in rawExercises) {
       String key = '${we.itemType}_${we.itemId}';
 
       // Загружаем подходы
-      final sets = await DatabaseHelper.instance.getWorkoutSets(we.id!);
+      var sets = await DatabaseHelper.instance.getWorkoutSets(we.id!);
+
+      // 👇 ДЕДУПЛИКАЦИЯ ПОДХОДОВ (убираем дубли из-за бага в базе)
+      if (sets.isNotEmpty) {
+        final Map<int, WorkoutSet> uniqueByOrder = {};
+        for (final s in sets) {
+          final existing = uniqueByOrder[s.order];
+          // Оставляем выполненный подход, если есть выбор между пустым и выполненным
+          if (existing == null || (!existing.completed && s.completed)) {
+            uniqueByOrder[s.order] = s;
+          }
+        }
+        // Сортируем по порядку (1, 2, 3...)
+        sets = uniqueByOrder.values.toList()..sort((a, b) => a.order.compareTo(b.order));
+      }
+
       setsMap[we.id!] = sets;
 
       // Формируем ключ на основе очищенного названия
@@ -75,7 +90,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
       if (list.length == 1) {
         uniqueExercises.add(list.first);
       } else {
-        // Нашли дубликаты. Ищем тот, у которого есть сохраненные результаты
+        // Нашли дубликаты упражнений. Ищем тот, у которого есть сохраненные результаты
         WorkoutExercise? keeper;
         for (final we in list) {
           final sets = setsMap[we.id!] ?? [];
@@ -88,7 +103,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
 
         uniqueExercises.add(keeper);
 
-        // 👇 ФИЗИЧЕСКИ УДАЛЯЕМ ЛИШНИЕ КОПИИ ИЗ БАЗЫ ДАННЫХ
+        // 👇 ФИЗИЧЕСКИ УДАЛЯЕМ ЛИШНИЕ КОПИИ УПРАЖНЕНИЙ ИЗ БАЗЫ ДАННЫХ
         for (final we in list) {
           if (we.id != keeper.id) {
             await DatabaseHelper.instance.deleteWorkoutExercise(we.id!);
@@ -185,6 +200,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
   }
 
   Widget _buildInfoCard(BuildContext context) {
+    // Теперь _setsMap уже содержит только уникальные подходы, поэтому статистика верная
     final completedSets = _setsMap.values.expand((s) => s).where((s) => s.completed).length;
     final totalSets = _setsMap.values.expand((s) => s).length;
     return Container(
@@ -238,6 +254,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
       repsSuffix = ' мин';
     } else if (isTimed) repsSuffix = ' сек';
 
+    // 👇 _setsMap уже очищен от дубликатов в _loadData()
     List<WorkoutSet> displaySets = _setsMap[we.id!] ?? [];
     if (displaySets.isEmpty) displaySets = List.generate(we.sets, (i) => WorkoutSet(workoutExerciseId: we.id!, order: i + 1, completed: false));
     final completed = displaySets.where((s) => s.completed).length;

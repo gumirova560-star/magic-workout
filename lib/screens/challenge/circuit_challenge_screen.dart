@@ -298,20 +298,17 @@ class _ExerciseTimerDialogState extends State<_ExerciseTimerDialog> {
   }
 
   // Фея, если картинка для упражнения есть; иначе — эмодзи как раньше.
+  // 👇 Правка: карта теперь хранит СПИСКИ картинок, поэтому используем
+  // FairyExerciseImage — 1 картинка показывается статично, 2+ дают анимацию.
   Widget _buildVisual() {
     final taskId = kCircuitExerciseToTaskId[widget.exercise.name];
-    final path = taskId != null ? kExerciseImages[taskId] : null;
+    final assets = taskId != null ? kExerciseImages[taskId] : null;
 
-    if (path == null) {
+    if (assets == null || assets.isEmpty) {
       return Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56));
     }
 
-    return Image.asset(
-      path,
-      height: 120,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56)),
-    );
+    return FairyExerciseImage(assets: assets, height: 120);
   }
 
   @override

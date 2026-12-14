@@ -31,45 +31,80 @@ final Map<String, List<String>> kExactExerciseImages = {
   ],
 
   // ═══ НОГИ (ВЫПАДЫ И СТУЛЬЧИК) ═══
-  'Выпады вперёд с гантелями': [fairyAsset('fairy_lunge_backward')], // 👈 добавлено
-  'Болгарский выпад': [fairyAsset('fairy_bulgarian_lunge')],
+  'Выпады вперёд с гантелями': [fairyAsset('fairy_lunge_backward')],
+  'Болгарский выпад': [
+    fairyAsset('fairy_bulgarian_lunge 1'),
+    fairyAsset('fairy_bulgarian_lunge 2'),
+    fairyAsset('fairy_bulgarian_lunge 3'),
+    fairyAsset('fairy_bulgarian_lunge 4'),
+  ],
   'Боковые выпады с гантелями': [fairyAsset('fairy_lunges')],
   'Боковые выпады с собственным весом': [fairyAsset('fairy_lunges')],
   'Выпады назад с гантелями': [fairyAsset('fairy_lunge_backward')],
   'Стульчик у стены': [fairyAsset('fairy_wall_sit')],
   'Румынская тяга со штангой': [fairyAsset('fairy_rdl')],
-  'Зашагивания на платформу': [fairyAsset('fairy_step_up')],
+  'Зашагивания на платформу': [
+    fairyAsset('fairy_step_up 1'),
+    fairyAsset('fairy_step_up 2'),
+    fairyAsset('fairy_step_up 3'),
+    fairyAsset('fairy_step_up 4'),
+  ],
   'Bird Dog': [fairyAsset('fairy_bird_dog')],
+  'Dead Bug': [fairyAsset('fairy_dead_bug')],
+
   // ═══ НОГИ (ПРИСЕДАНИЯ) ═══
-  'Приседания с гантелями': [fairyAsset('fairy_squats_dumbbell')],
+  'Приседания с гантелями': [
+    fairyAsset('fairy_squats_dumbbell 1'),
+    fairyAsset('fairy_squats_dumbbell 2'),
+    fairyAsset('fairy_squats_dumbbell 3'),
+    fairyAsset('fairy_squats_dumbbell 4'),
+  ],
   'Приседания со штангой': [fairyAsset('fairy_squats')],
   'Приседания сумо': [fairyAsset('fairy_sumo_squat')],
-  'Приседания сумо с собственным весом': [fairyAsset('fairy_sumo_bodyweight')],
-  'Приседания плие': [fairyAsset('fairy_plie_squat_down'), // нижняя точка
-    fairyAsset('fairy_plie_squat_up'),  ],
+  'Приседания с паузой': [fairyAsset('fairy_sumo_bodyweight')],
+  'Приседания сумо с собственным весом': [
+    fairyAsset('fairy_squats_1'),
+    fairyAsset('fairy_squats_2'),
+    fairyAsset('fairy_squats_3'),
+    fairyAsset('fairy_squats_4'),
+  ],
+  'Приседания плие': [
+    fairyAsset('fairy_plie_squat_down'), // нижняя точка
+    fairyAsset('fairy_plie_squat_up'),
+  ],
 
   // ═══ НОГИ (С РЕЗИНКОЙ) ═══
   'Отведение ноги в сторону и назад с резинкой': [
-    fairyAsset('fairy_band_side_back_combined'), // 👈 Одна картинка в списке
+    fairyAsset('fairy_band_side_back_combined'),
   ],
   'Отведение ноги лежа на боку': [
-    fairyAsset('fairy_side_lying_leg_raise'),
+    fairyAsset('fairy_side_lying_leg_raise 1'),
+    fairyAsset('fairy_side_lying_leg_raise 2'),
+    fairyAsset('fairy_side_lying_leg_raise 3'),
+    fairyAsset('fairy_side_lying_leg_raise 4'),
   ],
-  'Отведение ноги в сторону': [
-    fairyAsset('fairy_side_leg_raise_down'), // ноги вместе
-    fairyAsset('fairy_side_leg_raise_up'),   // нога отведена в сторону
+  'Отведение ноги в сторону стоя': [
+    fairyAsset('fairy_side_leg_raise_up 1'),
+    fairyAsset('fairy_side_leg_raise_up 2'),
+    fairyAsset('fairy_side_leg_raise_up 3'),
+    fairyAsset('fairy_side_leg_raise_up 4'),
   ],
+
   // ═══ КАРДИО ═══
   'Бег на месте с высоким подниманием колен': [fairyAsset('fairy_high_knees')],
   'Скалолаз (Mountain Climbers)': [fairyAsset('fairy_climbers')],
   'Скакалка': [fairyAsset('fairy_jump_rope')],
 
   // ═══ ПРЕСС / СПИНА ═══
-  'Скручивания': [fairyAsset('fairy_crunches')],
-  'Обратные скручивания': [fairyAsset('fairy_crunches')],
+  'Скручивания': [
+    fairyAsset('fairy_crunches 1'),
+    fairyAsset('fairy_crunches 2'),
+    fairyAsset('fairy_crunches 3'),
+    fairyAsset('fairy_crunches 4'),
+  ],
   'Подъём ног лёжа': [fairyAsset('fairy_leg_raises')],
   'Планка': [fairyAsset('fairy_plank')],
-  'Боковая планка': [fairyAsset('fairy_side_plank')], // упражнения
+  'Боковая планка': [fairyAsset('fairy_side_plank')],
   'Лодочка': [fairyAsset('fairy_superman')],
 
   // ═══ ГРУДЬ ═══
@@ -84,6 +119,7 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Сведение рук в тренажёре': [
     fairyAsset('fairy_pec_deck'),
   ],
+
   // ═══ ПЛЕЧИ ═══
   'Жим гантелей сидя': [
     fairyAsset('fairy_shoulder_press_up'),
@@ -131,22 +167,44 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Поза бабочки лёжа': [fairyAsset('fairy_reclined_butterfly')],
   'Ноги вверх на стене': [fairyAsset('fairy_legs_up_wall')],
   'Поза вытянутого угла': [fairyAsset('fairy_side_angle_2')],
+  'Поза ящерицы': [fairyAsset('fairy_lizard')],
+  'Поза счастливого ребёнка': [fairyAsset('fairy_happy_baby')],
 };
 
 // ═══════════════════════════════════════════════════════════════
 // 2. СЛОВАРЬ ДЛЯ ЕЖЕДНЕВНЫХ ЧЕЛЛЕНДЖЕЙ (Используется по taskId)
+// Теперь хранит СПИСКИ картинок: 1 картинка — статично,
+// несколько — анимация, как в каталоге упражнений.
 // ═══════════════════════════════════════════════════════════════
-final Map<String, String> kExerciseImages = {
-  'chair_30': fairyAsset('fairy_wall_sit'),
-  'plank_180': fairyAsset('fairy_plank'),
-  'mountain_climbers_80': fairyAsset('fairy_climbers'),
-  'squats_100': fairyAsset('fairy_squats'),
-  'crunches_100': fairyAsset('fairy_crunches'),
-  'side_lunges_60': fairyAsset('fairy_lunges'),
-  'glute_bridge_50': fairyAsset('fairy_bridge_4'),
-  'leg_raises_50': fairyAsset('fairy_leg_raises'),
-  'high_knees_100': fairyAsset('fairy_high_knees'),
-  'jump_rope_100': fairyAsset('fairy_jump_rope'),
+final Map<String, List<String>> kExerciseImages = {
+  'chair_30': [fairyAsset('fairy_wall_sit')],
+  'plank_180': [fairyAsset('fairy_plank')],
+  'mountain_climbers_80': [fairyAsset('fairy_climbers')],
+  'squats_100': [
+    fairyAsset('fairy_squats_1'),
+    fairyAsset('fairy_squats_2'),
+    fairyAsset('fairy_squats_3'),
+    fairyAsset('fairy_squats_4'),
+  ],
+  // 👇 Скручивания — те же 4 фазы, что в каталоге упражнений
+  'crunches_100': [
+    fairyAsset('fairy_crunches 1'),
+    fairyAsset('fairy_crunches 2'),
+    fairyAsset('fairy_crunches 3'),
+    fairyAsset('fairy_crunches 4'),
+  ],
+  'side_lunges_60': [fairyAsset('fairy_lunges')],
+  'glute_bridge_50': [fairyAsset('fairy_bridge_4')],
+  'leg_raises_50': [fairyAsset('fairy_leg_raises')],
+  'high_knees_100': [fairyAsset('fairy_high_knees')],
+  'jump_rope_100': [fairyAsset('fairy_jump_rope')],
+  // 👇 Отжимания — те же 2 фазы, что в каталоге (хардкод убран)
+  'pushups_50': [
+    fairyAsset('fairy_pushup_up'),
+    fairyAsset('fairy_pushup_down'),
+  ],
+  // 👇 Берпи — временно картинка скалолаза, пока нет своей феи
+  'burpees_30': [fairyAsset('fairy_climbers')],
 };
 
 const Map<String, String> kCircuitExerciseToTaskId = {
@@ -249,6 +307,8 @@ class _FairyExerciseImageState extends State<FairyExerciseImage> {
 
 // ═══════════════════════════════════════════════════════════════
 // 5. ВИДЖЕТ ДЛЯ ЧЕЛЛЕНДЖЕЙ (С АНИМАЦИЕЙ)
+// Больше без хардкода: картинки и анимация берутся из
+// kExerciseImages по taskId — как в каталоге упражнений.
 // ═══════════════════════════════════════════════════════════════
 class ExerciseImage extends StatefulWidget {
   final String taskId;
@@ -262,15 +322,34 @@ class ExerciseImage extends StatefulWidget {
 
 class _ExerciseImageState extends State<ExerciseImage> {
   Timer? _timer;
-  bool _isUp = true;
+  int _index = 0;
+
+  List<String> get _assets => kExerciseImages[widget.taskId] ?? const <String>[];
+
+  void _syncTimer() {
+    _timer?.cancel();
+    if (_assets.length > 1) {
+      _timer = Timer.periodic(const Duration(milliseconds: 800), (t) {
+        if (mounted) {
+          setState(() => _index = (_index + 1) % _assets.length);
+        }
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.taskId == 'pushups_50') {
-      _timer = Timer.periodic(const Duration(milliseconds: 800), (t) {
-        if (mounted) setState(() => _isUp = !_isUp);
-      });
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(ExerciseImage old) {
+    super.didUpdateWidget(old);
+    // если taskId сменился — сбрасываем фазу и перезапускаем таймер
+    if (old.taskId != widget.taskId) {
+      _index = 0;
+      _syncTimer();
     }
   }
 
@@ -282,16 +361,10 @@ class _ExerciseImageState extends State<ExerciseImage> {
 
   @override
   Widget build(BuildContext context) {
-    String? path;
-    if (widget.taskId == 'pushups_50') {
-      path = _isUp
-          ? fairyAsset('fairy_pushup_up')
-          : fairyAsset('fairy_pushup_down');
-    } else {
-      path = kExerciseImages[widget.taskId];
-    }
+    final assets = _assets;
+    if (assets.isEmpty) return const SizedBox.shrink();
 
-    if (path == null) return const SizedBox.shrink();
+    final path = assets[_index.clamp(0, assets.length - 1)];
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),

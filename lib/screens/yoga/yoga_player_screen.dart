@@ -194,21 +194,27 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  // 👇 Картинка асаны внутри круга таймера (или иконка, если картинки нет)
+  // 👇 Картинка асаны внутри круга таймера (увеличенная)
   Widget _buildPoseImage(Stretch? stretch, Color color) {
     if (stretch != null) {
       final paths = getFairyImagesByExerciseName(stretch.name);
       if (paths.isNotEmpty) {
-        return FairyExerciseImage(
-          assets: paths,
-          height: 88,
-          interval: const Duration(milliseconds: 1500),
+        return SizedBox(
+          height: 120, // 👈 было 88 — увеличили размер картинки
+          child: Transform.scale(
+            scale: 1.15, // 👈 дополнительно приближаем фею
+            child: FairyExerciseImage(
+              assets: paths,
+              height: 120,
+              interval: const Duration(milliseconds: 1500),
+            ),
+          ),
         );
       }
     }
     return Icon(
       Icons.self_improvement_rounded,
-      size: 38,
+      size: 48, // 👈 запасная иконка тоже крупнее
       color: color.withValues(alpha: 0.6),
     );
   }
@@ -288,16 +294,16 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
 
           const Spacer(),
 
-          // ═══ Круговой таймер ═══
+          // ═══ Круговой таймер (увеличен, чтобы вместить большую картинку) ═══
           SizedBox(
-            width: 210,
-            height: 210,
+            width: 230, // 👈 было 210
+            height: 230,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox(
-                  width: 210,
-                  height: 210,
+                  width: 230,
+                  height: 230,
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 10,
@@ -310,13 +316,12 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // 👇 Картинка асаны вместо иконки
                     _buildPoseImage(stretch, theme.colorScheme.primary),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       _format(_remaining),
                       style: const TextStyle(
-                        fontSize: 34,
+                        fontSize: 30, // 👈 было 34, чтобы всё влезало
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2,
                       ),

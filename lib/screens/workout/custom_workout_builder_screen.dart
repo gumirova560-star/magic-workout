@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/exercise.dart';
 import '../../models/user_profile.dart';
 import '../../models/workout_day.dart';
@@ -10,7 +12,7 @@ import '../../data/base_exercises.dart';
 
 import 'widgets/exercise_card.dart';
 import 'widgets/set_row.dart';
-import 'workout_complete_screen.dart'; // 👈 ДОБАВЛЕН ИМПОРТ ЭКРАНА ЗАВЕРШЕНИЯ
+import 'workout_complete_screen.dart';
 
 class CustomWorkoutBuilderScreen extends StatefulWidget {
   final UserProfile profile;
@@ -27,21 +29,405 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
   List<Exercise> _allExercises = [];
   bool _loadingCatalog = true;
 
+  // ═══ Таймер отдыха ═══
+  int _globalRestSeconds = 60;
+  Timer? _restTimer;
+  int _restTimeLeft = 0;
+  int _restTotalTime = 0;
+  bool _isRestTimerRunning = false;
+  bool _isRestTimerPaused = false;
+  DateTime? _restEndsAt;
+
+  // ═══ Блоки и круги ═══
+  bool _hasBlocks = false;
+  final Map<int, int> _blockByIndex = {};
+  final Set<String> _collapsedCircles = {};
+
   @override
   void initState() {
     super.initState();
     _loadCatalog();
+    _loadSavedRestTime();
+  }
+
+  @override
+  void dispose() {
+    _restTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadCatalog() async {
     final exs = await DatabaseHelper.instance.getExercises();
+    if (!mounted) return;
     setState(() {
       _allExercises = exs;
       _loadingCatalog = false;
     });
   }
 
-  // 👇 НОВЫЙ ВСПОМОГАТЕЛЬНЫЙ МЕТОД ДЛЯ СОХРАНЕНИЯ В ШАБЛОН
+  Future<void> _loadSavedRestTime() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getInt('global_rest_seconds');
+    if (saved != null && mounted) {
+      setState(() => _globalRestSeconds = saved);
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  ТАЙМЕР ОТДЫХА
+  // ═══════════════════════════════════════════════════════════
+
+  void _startRestTimer() {
+    _restTimer?.cancel();
+    setState(() {
+      _restTotalTime = _globalRestSeconds;
+      _restTimeLeft = _globalRestSeconds;
+      _isRestTimerRunning = true;
+      _isRestTimerPaused = false;
+    });
+    _restEndsAt = DateTime.now().add(Duration(seconds: _globalRestSeconds));
+    _restTimer = Timer.periodic(const Duration(seconds: 1), (_) => _tickRest());
+  }
+
+  void _tickRest() {
+    if (!mounted || _isRestTimerPaused || _restEndsAt == null) return;
+    final left = _restEndsAt!.difference(DateTime.now()).inSeconds;
+    if (left <= 0) {
+      _stopRestTimer();
+    } else if (left != _restTimeLeft) {
+      setState(() => _restTimeLeft = left);
+    }
+  }
+
+  void _stopRestTimer() {
+    _restTimer?.cancel();
+    _restEndsAt = null;
+    if (!mounted) return;
+    setState(() {
+      _isRestTimerRunning = false;
+      _isRestTimerPaused = false;
+    });
+  }
+
+  void _togglePauseRestTimer() {
+    setState(() {
+      if (_isRestTimerPaused) {
+        _isRestTimerPaused = false;
+        _restEndsAt = DateTime.now().add(Duration(seconds: _restTimeLeft));
+      } else {
+        _isRestTimerPaused = true;
+        _restEndsAt = null;
+      }
+    });
+  }
+
+  void _showRestTimePicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Время отдыха',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [30, 45, 60, 90, 120].map((sec) {
+                return ChoiceChip(
+                  label: Text('$sec сек'),
+                  selected: _globalRestSeconds == sec,
+                  onSelected: (_) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setInt('global_rest_seconds', sec);
+                    if (mounted) setState(() => _globalRestSeconds = sec);
+                    Navigator.pop(ctx);
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopRestTimer(BuildContext context) {
+    final theme = Theme.of(context);
+    final progress = _restTotalTime > 0 ? _restTimeLeft / _restTotalTime : 0.0;
+    final minutes = (_restTimeLeft / 60).floor();
+    final seconds = _restTimeLeft % 60;
+    final timeStr =
+        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: _isRestTimerPaused
+            ? const Color(0xFFFDCB6E)
+            : theme.colorScheme.primary,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                _isRestTimerPaused
+                    ? Icons.pause_circle_filled_rounded
+                    : Icons.timer_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _isRestTimerPaused ? 'Пауза' : 'Отдых',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    timeStr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              IconButton(
+                icon: Icon(
+                  _isRestTimerPaused
+                      ? Icons.play_arrow_rounded
+                      : Icons.pause_rounded,
+                  color: Colors.white,
+                ),
+                onPressed: _togglePauseRestTimer,
+              ),
+              TextButton(
+                onPressed: _stopRestTimer,
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text('Пропустить',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: Colors.white.withValues(alpha: 0.3),
+              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  БЛОКИ И КРУГИ
+  // ═══════════════════════════════════════════════════════════
+
+  String _circleKey(int blockNum, int circleNum) => '${blockNum}_$circleNum';
+
+  bool _isCircleCollapsed(int blockNum, int circleNum) =>
+      _collapsedCircles.contains(_circleKey(blockNum, circleNum));
+
+  void _toggleCircle(int blockNum, int circleNum) {
+    final key = _circleKey(blockNum, circleNum);
+    setState(() {
+      if (_collapsedCircles.contains(key)) {
+        _collapsedCircles.remove(key);
+      } else {
+        _collapsedCircles.add(key);
+      }
+    });
+  }
+
+  Map<int, int> _computeBlockDistribution() {
+    final distribution = <int, int>{};
+
+    final List<int> baseIndices = [];
+    final List<int> isolationIndices = [];
+
+    for (int i = 0; i < _selectedExercises.length; i++) {
+      final ex = _selectedExercises[i];
+      if (isCardioOf(ex)) continue;
+      if (isBaseExercise(ex)) {
+        baseIndices.add(i);
+      } else {
+        isolationIndices.add(i);
+      }
+    }
+
+    if (baseIndices.isEmpty) {
+      for (final idx in isolationIndices) {
+        distribution[idx] = 1;
+      }
+      return distribution;
+    }
+
+    if (isolationIndices.isEmpty && baseIndices.length > 3) {
+      for (int b = 0; b < baseIndices.length; b++) {
+        distribution[baseIndices[b]] = (b ~/ 3) + 1;
+      }
+      return distribution;
+    }
+
+    final baseCount = baseIndices.length;
+    final isoCount = isolationIndices.length;
+
+    int isoPerBase = isoCount == 0 ? 0 : (isoCount / baseCount).ceil().clamp(1, 2);
+    if (isoCount < baseCount) isoPerBase = 1;
+
+    int isoIndex = 0;
+    for (int b = 0; b < baseCount; b++) {
+      final blockNum = b + 1;
+      distribution[baseIndices[b]] = blockNum;
+
+      final remainingBases = baseCount - b - 1;
+      final remainingIso = isoCount - isoIndex;
+      int maxForThisBlock = isoPerBase;
+
+      if (remainingBases > 0) {
+        final minForRest = remainingBases;
+        maxForThisBlock = (remainingIso - minForRest).clamp(0, isoPerBase);
+      } else {
+        maxForThisBlock = remainingIso;
+      }
+
+      int taken = 0;
+      while (taken < maxForThisBlock && isoIndex < isolationIndices.length) {
+        distribution[isolationIndices[isoIndex]] = blockNum;
+        isoIndex++;
+        taken++;
+      }
+    }
+
+    while (isoIndex < isolationIndices.length) {
+      distribution[isolationIndices[isoIndex]] = baseCount;
+      isoIndex++;
+    }
+
+    return distribution;
+  }
+
+  void _createBlocks() {
+    if (_selectedExercises.isEmpty) return;
+    final dist = _computeBlockDistribution();
+    if (dist.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Нет подходящих упражнений для блоков (все кардио?)')),
+      );
+      return;
+    }
+    setState(() {
+      _blockByIndex
+        ..clear()
+        ..addAll(dist);
+      _hasBlocks = true;
+      _collapsedCircles.clear();
+    });
+    final maxBlock =
+    dist.values.isEmpty ? 0 : dist.values.reduce((a, b) => a > b ? a : b);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Сформировано блоков: $maxBlock')),
+    );
+  }
+
+  void _resetBlocks() {
+    setState(() {
+      _blockByIndex.clear();
+      _hasBlocks = false;
+      _collapsedCircles.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Блоки сброшены')),
+    );
+  }
+
+  int _totalInCircle(List<int> blockIndices, int circle) {
+    int count = 0;
+    for (final idx in blockIndices) {
+      final ex = _selectedExercises[idx];
+      final sets = _setsData[ex.id];
+      if (sets != null && circle < sets.length) count++;
+    }
+    return count;
+  }
+
+  int _completedInCircle(List<int> blockIndices, int circle) {
+    int count = 0;
+    for (final idx in blockIndices) {
+      final ex = _selectedExercises[idx];
+      final sets = _setsData[ex.id];
+      if (sets != null && circle < sets.length && sets[circle].completed) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  void _markCircleCompleted(List<int> blockIndices, int circle) {
+    setState(() {
+      for (final idx in blockIndices) {
+        final ex = _selectedExercises[idx];
+        final sets = _setsData[ex.id];
+        if (sets != null && circle < sets.length) {
+          sets[circle] = SetData(
+            weight: sets[circle].weight,
+            reps: sets[circle].reps,
+            completed: true,
+          );
+        }
+      }
+    });
+  }
+
+  void _addCircleToBlock(List<int> blockIndices) {
+    setState(() {
+      for (final idx in blockIndices) {
+        final ex = _selectedExercises[idx];
+        final sets = _setsData[ex.id];
+        if (sets != null && sets.length < 10) {
+          sets.add(SetData(reps: 15, completed: false));
+        }
+      }
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  СОХРАНЕНИЕ / ЗАВЕРШЕНИЕ
+  // ═══════════════════════════════════════════════════════════
+
   Future<bool> _promptAndSaveTemplate() async {
     final nameController = TextEditingController();
     final name = await showDialog<String>(
@@ -104,7 +490,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
   Future<void> _finishWorkout() async {
     if (_selectedExercises.isEmpty) return;
 
-    // 👇 ПРОВЕРКА: Все ли подходы отмечены галочками?
     int totalSets = 0;
     int completedSets = 0;
     for (final sets in _setsData.values) {
@@ -113,7 +498,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     }
 
     if (completedSets < totalSets) {
-      // Показываем диалог, как на обычной тренировке
       final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -132,7 +516,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
       );
       if (confirm != true) return;
     } else {
-      // Если всё отмечено — предлагаем сохранить в шаблон и завершить
       final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -154,25 +537,21 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
 
       if (action == 'template') {
         final saved = await _promptAndSaveTemplate();
-        if (!saved && mounted) {
-          // Если пользователь передумал вводить имя, прерываем завершение
-          return;
-        }
+        if (!saved && mounted) return;
       }
     }
 
     setState(() => _saving = true);
 
-    // Создаем день со статусом 'completed'
     final newDay = await WorkoutGenerator.createCustomDay(
       widget.profile,
       _selectedExercises,
       _setsData,
       finishImmediately: true,
+      blockNumbers: _hasBlocks ? _blockByIndex : null,
     );
 
     if (newDay != null && mounted) {
-      // Начисляем энергию
       await EnergyService.addEnergy(
         profileId: widget.profile.id!,
         delta: 20,
@@ -180,14 +559,13 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
         refId: newDay.id,
       );
 
-      // 👇 ПЕРЕХОДИМ НА ЭКРАН ПОЗДРАВЛЕНИЯ, как при обычной тренировке
       await Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => WorkoutCompleteScreen(
             completedDay: newDay,
             exercisesCount: _selectedExercises.length,
-            isWeekComplete: false, // Кастомная тренировка не закрывает неделю
+            isWeekComplete: false,
             isCycleComplete: false,
             userName: widget.profile.name,
           ),
@@ -204,19 +582,22 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
 
     setState(() => _saving = true);
 
-    // 👇 Теперь кнопка "Сохранить" сразу сохраняет в шаблон без лишних вопросов
     final success = await _promptAndSaveTemplate();
 
     if (mounted) {
       setState(() => _saving = false);
       if (success) {
-        Navigator.pop(context); // Возвращаемся на предыдущий экран
+        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Шаблон успешно сохранен!'), backgroundColor: Colors.green)
         );
       }
     }
   }
+
+  // ═══════════════════════════════════════════════════════════
+  //  КАТАЛОГ
+  // ═══════════════════════════════════════════════════════════
 
   void _showCatalog() {
     showModalBottomSheet(
@@ -267,6 +648,8 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                                   if (isAdded) {
                                     _selectedExercises.removeWhere((e) => e.id == ex.id);
                                     _setsData.remove(ex.id);
+                                    _blockByIndex.clear();
+                                    _hasBlocks = false;
                                   } else {
                                     _selectedExercises.add(ex);
                                     _setsData[ex.id!] = [
@@ -293,7 +676,196 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     );
   }
 
-  Widget _buildDraftItem(int index) {
+  // ═══════════════════════════════════════════════════════════
+  //  СПИСОК С БЛОКАМИ И КРУГАМИ
+  // ═══════════════════════════════════════════════════════════
+
+  List<Widget> _buildListChildren() {
+    final children = <Widget>[];
+
+    if (!_hasBlocks || _blockByIndex.isEmpty) {
+      for (int i = 0; i < _selectedExercises.length; i++) {
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildDraftItem(i),
+        ));
+      }
+      return children;
+    }
+
+    final groups = <int, List<int>>{};
+    for (int i = 0; i < _selectedExercises.length; i++) {
+      final b = _blockByIndex[i];
+      if (b == null) continue;
+      groups.putIfAbsent(b, () => []).add(i);
+    }
+
+    final sorted = groups.keys.toList()..sort();
+
+    for (final b in sorted) {
+      final indices = groups[b]!;
+
+      int maxCircles = 0;
+      for (final idx in indices) {
+        final ex = _selectedExercises[idx];
+        final sets = _setsData[ex.id];
+        if (sets != null && sets.length > maxCircles) {
+          maxCircles = sets.length;
+        }
+      }
+      if (maxCircles == 0) maxCircles = 1;
+
+      for (int circle = 0; circle < maxCircles; circle++) {
+        final circleNum = circle + 1;
+        final total = _totalInCircle(indices, circle);
+        final completed = _completedInCircle(indices, circle);
+        final isComplete = total > 0 && completed == total;
+        final isCollapsed = _isCircleCollapsed(b, circleNum);
+
+        children.add(_buildCircleHeader(
+          blockNum: b,
+          circleNum: circleNum,
+          circleIndex: circle,
+          total: total,
+          completed: completed,
+          isComplete: isComplete,
+          isCollapsed: isCollapsed,
+          onToggle: () => _toggleCircle(b, circleNum),
+          onMarkCompleted: () => _markCircleCompleted(indices, circle),
+        ));
+
+        if (!isCollapsed) {
+          for (int localIdx = 0; localIdx < indices.length; localIdx++) {
+            final idx = indices[localIdx];
+            children.add(Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildDraftItem(
+                idx,
+                circleIndex: circle,
+                isFirstInCircle: localIdx == 0,
+              ),
+            ));
+          }
+        }
+      }
+
+      children.add(Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 16),
+        child: OutlinedButton.icon(
+          onPressed: () => _addCircleToBlock(indices),
+          icon: const Icon(Icons.add_circle_outline_rounded),
+          label: Text('Добавить круг в Блок $b'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            side: const BorderSide(color: Color(0xFF6C5CE7), width: 2),
+            foregroundColor: const Color(0xFF6C5CE7),
+          ),
+        ),
+      ));
+    }
+
+    for (int i = 0; i < _selectedExercises.length; i++) {
+      if (_blockByIndex.containsKey(i)) continue;
+      children.add(Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: _buildDraftItem(i),
+      ));
+    }
+
+    return children;
+  }
+
+  Widget _buildCircleHeader({
+    required int blockNum,
+    required int circleNum,
+    required int circleIndex,
+    required int total,
+    required int completed,
+    required bool isComplete,
+    required bool isCollapsed,
+    required VoidCallback onToggle,
+    required VoidCallback onMarkCompleted,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF00B894), Color(0xFF55EFC4)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    isComplete
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'БЛОК $blockNum — КРУГ $circleNum · $completed/$total',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (!isComplete && total > 0)
+                    TextButton(
+                      onPressed: onMarkCompleted,
+                      style: TextButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.25),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text(
+                        'Весь круг',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    isCollapsed
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_up_rounded,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDraftItem(
+      int index, {
+        int? circleIndex,
+        bool isFirstInCircle = false,
+      }) {
     final ex = _selectedExercises[index];
     final sets = _setsData[ex.id] ?? [];
 
@@ -306,21 +878,26 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
       sets: sets.length,
       reps: '15',
       restSeconds: 60,
+      blockNumber: _hasBlocks ? _blockByIndex[index] : null,
     );
 
     return ExerciseCard(
       item: dummyItem,
       ex: ex,
       index: index + 1,
+      circleIndex: circleIndex,
+      isFirstInCircle: isFirstInCircle,
       isViewMode: false,
       started: true,
       sets: sets,
       onSetChanged: (setIndex, data) {
         setState(() {
-          sets[setIndex] = data;
+          if (setIndex >= 0 && setIndex < sets.length) {
+            sets[setIndex] = data;
+          }
         });
       },
-      onSetComplete: () {},
+      onSetComplete: () => _startRestTimer(),
       allowComplete: true,
       onAddSet: () {
         setState(() {
@@ -333,7 +910,8 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
             sets.removeAt(setIndex);
           });
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Должен остаться хотя бы один подход')));
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Должен остаться хотя бы один подход')));
         }
       },
       onOpenMenu: () {
@@ -350,6 +928,9 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                     setState(() {
                       _selectedExercises.removeAt(index);
                       _setsData.remove(ex.id);
+                      _blockByIndex.clear();
+                      _hasBlocks = false;
+                      _collapsedCircles.clear();
                     });
                   },
                   child: const Text('Удалить', style: TextStyle(color: Colors.red))
@@ -381,6 +962,11 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
       appBar: AppBar(
         title: const Text('Свой день'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.timer_rounded),
+            tooltip: 'Время отдыха',
+            onPressed: _showRestTimePicker,
+          ),
           TextButton(
             onPressed: _selectedExercises.isEmpty || _saving ? null : _save,
             child: const Text('Сохранить'),
@@ -396,26 +982,64 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
           ),
         ],
       ),
-      body: _selectedExercises.isEmpty
-          ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.fitness_center, size: 64, color: Colors.grey.withValues(alpha: 0.5)),
-            const SizedBox(height: 16),
-            const Text('Пока нет упражнений', style: TextStyle(fontSize: 18, color: Colors.grey)),
-            const SizedBox(height: 8),
-            const Text('Добавьте упражнения из каталога', style: TextStyle(color: Colors.grey)),
-          ],
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _selectedExercises.length,
-        itemBuilder: (_, i) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _buildDraftItem(i),
-        ),
+      body: Column(
+        children: [
+          if (_isRestTimerRunning) _buildTopRestTimer(context),
+          if (_selectedExercises.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _hasBlocks ? null : _createBlocks,
+                      icon: const Icon(Icons.grid_view_rounded, size: 18),
+                      label: Text(_hasBlocks ? 'Блоки созданы' : 'Создать блоки',
+                          style: const TextStyle(fontSize: 13)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _hasBlocks ? _resetBlocks : null,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Сбросить',
+                          style: TextStyle(fontSize: 13)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _selectedExercises.isEmpty
+                ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.fitness_center, size: 64, color: Colors.grey.withValues(alpha: 0.5)),
+                  const SizedBox(height: 16),
+                  const Text('Пока нет упражнений', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  const Text('Добавьте упражнения из каталога', style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            )
+                : ListView(
+              padding: const EdgeInsets.all(16),
+              children: _buildListChildren(),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loadingCatalog ? null : _showCatalog,

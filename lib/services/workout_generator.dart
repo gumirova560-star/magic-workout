@@ -1935,6 +1935,7 @@ static String patternOf(Exercise e) => _patternOf(e);
       List<Exercise> exercises,
       Map<int, List<SetData>> setsData, {
         bool finishImmediately = false, // 👈 ДОБАВЛЕНО
+        Map<int, int>? blockNumbers, // 👈 добавить
       }) async {
     if (profile.id == null || exercises.isEmpty) return null;
 
@@ -1978,7 +1979,8 @@ static String patternOf(Exercise e) => _patternOf(e);
 
     // 👇 ДОБАВЛЯЕМ ОСНОВНЫЕ УПРАЖНЕНИЯ С ПОДХОДАМИ ИЗ КОНСТРУКТОРА
     int order = 100;
-    for (final ex in exercises) {
+    for (int i = 0; i < exercises.length; i++) {
+      final ex = exercises[i];
       final sets = setsData[ex.id] ?? [];
       final setsCount = sets.isNotEmpty ? sets.length : 1;
 
@@ -1991,6 +1993,7 @@ static String patternOf(Exercise e) => _patternOf(e);
           sets: setsCount,
           reps: '15',
           restSeconds: _getRest(profile.goal),
+          blockNumber: blockNumbers?[i], // 👈 теперь i определена
         ),
       );
 

@@ -9,6 +9,8 @@ import '../../services/database_helper.dart';
 import '../../services/workout_generator.dart';
 import '../../services/energy_service.dart';
 import '../../data/base_exercises.dart';
+import '../../data/fairy_mood.dart';                       // 👈 ДОБАВЛЕНО
+import '../../services/fairy_reaction_service.dart';     // 👈 ДОБАВЛЕНО
 
 import 'widgets/exercise_card.dart';
 import 'widgets/set_row.dart';
@@ -71,6 +73,23 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     if (saved != null && mounted) {
       setState(() => _globalRestSeconds = saved);
     }
+  }
+
+  // 👇 Проверка: есть ли в списке упражнение, противопоказанное по ограничениям
+  bool get _hasBlockedSelected => _selectedExercises.any(
+        (e) => exerciseBlockedByLimitations(e, widget.profile.limitations),
+  );
+
+  void _showBlockedWarning() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'В тренировке есть упражнения, противопоказанные при ваших ограничениях. Уберите их, чтобы продолжить.',
+        ),
+        backgroundColor: Colors.red,
+        duration: Duration(seconds: 3),
+      ),
+    );
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -490,6 +509,12 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
   Future<void> _finishWorkout() async {
     if (_selectedExercises.isEmpty) return;
 
+    // 👇 страховка: не даём завершить, если среди упражнений есть противопоказанные
+    if (_hasBlockedSelected) {
+      _showBlockedWarning();
+      return;
+    }
+
     int totalSets = 0;
     int completedSets = 0;
     for (final sets in _setsData.values) {
@@ -552,6 +577,14 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     );
 
     if (newDay != null && mounted) {
+      // 👇 уведомляем слушателей: тренировка завершена.
+      // WorkoutScreen подписан на это событие и обновит список плана
+      // и «Прогресс за неделю» без ручного refresh.
+      FairyReactionService().trigger(
+        'workout_completed',
+        mood: FairyMood.party,
+      );
+
       await EnergyService.addEnergy(
         profileId: widget.profile.id!,
         delta: 20,
@@ -579,6 +612,11 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
 
   Future<void> _save() async {
     if (_selectedExercises.isEmpty) return;
+
+    if (_hasBlockedSelected) {
+      _showBlockedWarning();
+      return;
+    }
 
     setState(() => _saving = true);
 
@@ -608,7 +646,9 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
         String search = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final filtered = _allExercises.where((e) => e.name.toLowerCase().contains(search.toLowerCase())).toList();
+            final filtered = _allExercises
+                .where((e) => e.name.toLowerCase().contains(search.toLowerCase()))
+                .toList();
 
             return DraggableScrollableSheet(
               expand: false,
@@ -638,12 +678,70 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                         itemBuilder: (_, i) {
                           final ex = filtered[i];
                           final isAdded = _selectedExercises.any((e) => e.id == ex.id);
+                          // 👇 проверка ограничений профиля
+                          final isBlocked = exerciseBlockedByLimitations(
+                            ex,
+                            widget.profile.limitations,
+                          );
+
                           return ListTile(
-                            title: Text(ex.name),
-                            subtitle: Text(ex.muscleGroups.join(', '), style: const TextStyle(fontSize: 12)),
+                            title: Text(
+                              ex.name,
+                              style: isBlocked
+                                  ? const TextStyle(
+                                color: Colors.red,
+                                decoration: TextDecoration.lineThrough,
+                              )
+                                  : null,
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ex.muscleGroups.join(', '),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                if (isBlocked) ...[
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    'Не рекомендуется при ваших ограничениях',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.red,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                             trailing: IconButton(
-                              icon: Icon(isAdded ? Icons.check_circle : Icons.add_circle_outline, color: isAdded ? Colors.green : Theme.of(context).colorScheme.primary),
-                              onPressed: () {
+                              icon: Icon(
+                                isBlocked
+                                    ? Icons.block_rounded
+                                    : (isAdded
+                                    ? Icons.check_circle
+                                    : Icons.add_circle_outline),
+                                color: isBlocked
+                                    ? Colors.red
+                                    : (isAdded
+                                    ? Colors.green
+                                    : Theme.of(context).colorScheme.primary),
+                              ),
+                              tooltip: isBlocked
+                                  ? 'Противопоказано при ваших ограничениях'
+                                  : null,
+                              onPressed: isBlocked
+                                  ? () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Упражнение противопоказано при ваших ограничениях',
+                                    ),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                                  : () {
                                 setState(() {
                                   if (isAdded) {
                                     _selectedExercises.removeWhere((e) => e.id == ex.id);
@@ -731,7 +829,14 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
           isComplete: isComplete,
           isCollapsed: isCollapsed,
           onToggle: () => _toggleCircle(b, circleNum),
-          onMarkCompleted: () => _markCircleCompleted(indices, circle),
+          onMarkCompleted: () {
+            // 👇 отмечаем все подходы круга и сразу сворачиваем его
+            _markCircleCompleted(indices, circle);
+            final key = _circleKey(b, circleNum);
+            if (!_collapsedCircles.contains(key)) {
+              setState(() => _collapsedCircles.add(key));
+            }
+          },
         ));
 
         if (!isCollapsed) {

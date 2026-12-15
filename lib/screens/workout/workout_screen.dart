@@ -460,14 +460,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
+  // 👇 ИЗМЕНЕНО: всегда перезагружаем данные после возврата из конструктора.
+  // При завершении тренировки конструктор заменяется на экран поздравления
+  // (pushReplacement), поэтому исходный push завершается с null — на newDay
+  // ориентироваться нельзя.
   Future<void> _openCustomBuilder() async {
     if (_activeProfile == null) return;
     final newDay = await Navigator.push<WorkoutDay>(
       context,
       MaterialPageRoute(builder: (_) => CustomWorkoutBuilderScreen(profile: _activeProfile!)),
     );
-    if (newDay != null) {
-      await _loadData();
+    if (mounted) await _loadData();
+    if (newDay is WorkoutDay) {
       _openDay(newDay);
     }
   }
@@ -603,8 +607,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
         if (!mounted) return;
 
-        // 👇 ИЗМЕНЕНО: перезагружаем данные ВСЕГДА, даже если пользователь
-        // просто вышел «назад» — иначе статус in_progress не попадёт в список
         await Navigator.push(
           context,
           MaterialPageRoute(
@@ -619,7 +621,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       return;
     }
 
-    // 👇 ИЗМЕНЕНО: перезагружаем данные ВСЕГДА после возврата
     await Navigator.push(
       context,
       MaterialPageRoute(

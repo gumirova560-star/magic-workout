@@ -19,7 +19,6 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Обратные выпады с собственным весом': ExerciseMeta('glutes', ExerciseType.base),
   'Отведение ноги в сторону стоя': ExerciseMeta('glutes', ExerciseType.isolation),
   'Отведение ноги назад в блоке': ExerciseMeta('glutes', ExerciseType.isolation),
-  // комбо «в сторону и назад»: одно упражнение вместо двух махов
   'Отведение ноги в кроссовере (в сторону и назад)': ExerciseMeta('glutes', ExerciseType.isolation),
   'Отведение ноги в сторону и назад с резинкой': ExerciseMeta('glutes', ExerciseType.isolation),
   'Разведение ног в тренажёре': ExerciseMeta('glutes', ExerciseType.isolation),
@@ -34,9 +33,7 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Фрог-памп': ExerciseMeta('glutes', ExerciseType.isolation),
   'Отведение ноги в сторону с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
   'Махи ногой назад с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
   'Боковые шаги с резинкой (Lateral Band Walk)': ExerciseMeta('glutes', ExerciseType.isolation),
-  // 👆 КОНЕЦ НОВОГО
 
   // ═══ НОГИ ═══
   'Приседания со штангой': ExerciseMeta('legs', ExerciseType.base),
@@ -60,20 +57,17 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Выпады назад с утяжелителями': ExerciseMeta('legs', ExerciseType.base),
   'Подъёмы на носки с утяжелителями': ExerciseMeta('legs', ExerciseType.isolation),
 
-  // Домашние варианты приседаний под резинку/без веса
   'Приседания с резинкой над коленями': ExerciseMeta('legs', ExerciseType.base),
   'Приседания плие': ExerciseMeta('legs', ExerciseType.base),
   'Приседания плие с резинкой': ExerciseMeta('legs', ExerciseType.base),
   'Приседания с паузой': ExerciseMeta('legs', ExerciseType.base),
   'Приседания на стул': ExerciseMeta('legs', ExerciseType.base),
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
   'Становая тяга сумо': ExerciseMeta('legs', ExerciseType.base),
   'Румынская тяга с гантелями': ExerciseMeta('legs', ExerciseType.base),
   'Фронтальные приседания (Front Squat)': ExerciseMeta('legs', ExerciseType.base),
   'Приседания с прыжком': ExerciseMeta('legs', ExerciseType.base),
   'Сплит-приседания': ExerciseMeta('legs', ExerciseType.base),
   'Нордические сгибания (Nordic Curl)': ExerciseMeta('legs', ExerciseType.isolation),
-  // 👆 КОНЕЦ НОВОГО
 
   'Подъёмы на носки стоя': ExerciseMeta('legs', ExerciseType.base),
   'Подъёмы на носки сидя': ExerciseMeta('legs', ExerciseType.base),
@@ -119,13 +113,9 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Dead Bug': ExerciseMeta('abs', ExerciseType.isolation),
   'Bird Dog': ExerciseMeta('abs', ExerciseType.isolation),
   'Вакуум живота': ExerciseMeta('abs', ExerciseType.isolation),
-  // маятник — косые + пресс, изоляция без веса
   'Маятник': ExerciseMeta('abs', ExerciseType.isolation),
-  // обратная планка — упражнение на кор, а не на спину
   'Обратная планка': ExerciseMeta('abs', ExerciseType.isolation),
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
   'Ролик для пресса (Ab Wheel)': ExerciseMeta('abs', ExerciseType.base),
-  // 👆 КОНЕЦ НОВОГО
 
   // ═══ РУКИ ═══
   'Подъём гантелей на бицепс': ExerciseMeta('arms', ExerciseType.base),
@@ -144,12 +134,10 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Сгибание рук в тренажере (на бицепс)': ExerciseMeta('arms', ExerciseType.isolation),
   'Разгибание рук в тренажере (на трицепс)': ExerciseMeta('arms', ExerciseType.isolation),
   'Подъем на бицепс на нижнем блоке': ExerciseMeta('arms', ExerciseType.isolation),
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
   'Обратные сгибания на бицепс (Reverse Curl)': ExerciseMeta('arms', ExerciseType.isolation),
   'Сгибания Зоттмана': ExerciseMeta('arms', ExerciseType.isolation),
   'Сгибание запястий со штангой': ExerciseMeta('arms', ExerciseType.isolation),
   'Разгибание запястий со штангой': ExerciseMeta('arms', ExerciseType.isolation),
-  // 👆 КОНЕЦ НОВОГО
 
   // ═══ ПЛЕЧИ ═══
   'Жим гантелей сидя': ExerciseMeta('shoulders', ExerciseType.base),
@@ -194,7 +182,6 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Пулловер на верхнем блоке': ExerciseMeta('back', ExerciseType.isolation),
   'Лодочка': ExerciseMeta('back', ExerciseType.isolation),
 
-  // Тяги резинки — расширяют pull-пул для дома
   'Тяга резинки одной рукой': ExerciseMeta('back', ExerciseType.base),
   'Тяга резинки сверху': ExerciseMeta('back', ExerciseType.base),
   'Тяга резинки в наклоне': ExerciseMeta('back', ExerciseType.base),
@@ -217,7 +204,6 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Жим гантелей сидя (для верха груди)': ExerciseMeta('chest', ExerciseType.isolation),
 };
 
-// нормализация ё/е — словарь не зависит от написания «тренажёр/тренажере»
 ExerciseMeta? _lookupMeta(String name) {
   String norm(String s) => s.toLowerCase().replaceAll('ё', 'е').trim();
   final n = norm(name);
@@ -267,82 +253,45 @@ String getZoneLabel(String zoneCode) {
 String getExerciseFamily(String name) {
   final lower = name.toLowerCase();
 
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) — до общих веток приседаний/сгибаний 👇👇👇
-  if (lower.contains('становая тяга')) return 'hinge'; // сумо; румынская ловится ниже существующей веткой
-  if (lower.contains('боковые шаги')) return 'hip_abduction'; // одна семья с Monster Walk
+  if (lower.contains('становая тяга')) return 'hinge';
+  if (lower.contains('боковые шаги')) return 'hip_abduction';
   if (lower.contains('нордические')) return 'leg_curl';
-  if (lower.contains('прыжком')) return 'squat_jump'; // до общего 'приседания'
-  if (lower.contains('сплит')) return 'lunge'; // до общего 'приседания'
+  if (lower.contains('прыжком')) return 'squat_jump';
+  if (lower.contains('сплит')) return 'lunge';
   if (lower.contains('ролик')) return 'ab_wheel';
   if (lower.contains('зоттман') || lower.contains('обратные сгибания')) return 'bicep_curl';
-  if (lower.contains('запястий')) return 'wrist_curl'; // сгибание и разгибание — одна семья
-  // 👆 КОНЕЦ НОВОГО
+  if (lower.contains('запястий')) return 'wrist_curl';
 
-  // Отдельные семейства для домашних тяг резинкой —
-  // до общего правила back_row_horizontal, иначе слипнутся
-  // с «Тягой резинки к поясу» и не попадут в один день друг с другом
   if (lower.contains('тяга резинки одной рукой')) return 'band_row_single_arm';
   if (lower.contains('тяга резинки сверху')) return 'back_row_vertical';
   if (lower.contains('тяга резинки в наклоне')) return 'band_row_bent_over';
-
-  // Маятник — перекаты коленями в стороны, семейство косых;
-  // до общего правила crunch_side
   if (lower.contains('маятник')) return 'pendulum';
 
-  // 👇 ИЗМЕНЕНО: ЕДИНАЯ семья отведений «hip_abduction».
-  // Раньше комбо жило в отдельной 'hip_abduction_combo', а «назад» и
-  // «в сторону» — в двух раздельных; из-за этого в одном дне могли
-  // оказаться два-три отведения (комбо = половина бокового + половина
-  // заднего). Теперь любое отведение (в сторону, назад, комбо,
-  // кроссовер, резинка, тренажёр, Monster Walk) — одна семья,
-  // в дне максимум одно из них.
-  // Раннее правило 'в сторону и назад' удалено как избыточное:
-  // оба комбо ловятся ветками ниже.
-  // Ягодицы: Мосты
   if (lower.contains('ягодичный мост') || lower.contains('хип-траст') || lower.contains('hip thrust') || lower.contains('фрог-памп')) return 'glute_bridge';
-  // Ягодицы: Отведения (назад)
   if (lower.contains('отведение ноги назад') || lower.contains('тяга ноги назад') || lower.contains('махи ногой назад')) return 'hip_abduction';
-  // Ягодицы: Отведения (в сторону и все остальные варианты)
   if (lower.contains('отведение ноги в сторону') || lower.contains('отведение ноги в кроссовере') || lower.contains('разведение ног') || lower.contains('разгибание бедра') || lower.contains('махи ногой в сторону') || lower.contains('отведение ноги лежа') || lower.contains('ходьба с резинкой')) return 'hip_abduction';
 
-  // Новые ягодичные
   if (lower.contains('реверанс')) return 'curtsy_lunge';
   if (lower.contains('зашагивания')) return 'step_up';
   if (lower.contains('румынская тяга на одной ноге')) return 'single_leg_hinge';
 
-  // Ноги: Разгибание
   if (lower.contains('разгибание ног') || lower.contains('разгибание одной ноги')) return 'leg_extension';
-  // Ноги: Сгибание
   if (lower.contains('сгибание ног') || lower.contains('сгибание одной ноги')) return 'leg_curl';
-  // сведение ног (приводящие)
   if (lower.contains('сведение ног')) return 'adduction';
-  // Голень: Подъёмы на носки
   if (lower.contains('носки') || lower.contains('жим носками')) return 'calf_raise';
-  // Ноги: Приседания и Жим ногами
-  // Плие — отдельное семейство: обе версии (с резинкой и без)
-  // не встречаются друг с другом в одном дне,
-  // но могут соседствовать с обычными приседаниями
   if (lower.contains('плие')) return 'squat_plie';
   if (lower.contains('приседания') || lower.contains('жим ногами') || lower.contains('гакк-приседания')) return 'squat';
 
-  // Ноги: Выпады
   if (lower.contains('выпады') || lower.contains('болгарский')) return 'lunge';
-  // Ноги: Румынская тяга и наклоны
   if (lower.contains('румынская тяга') || lower.contains('наклоны со штангой')) return 'hinge';
 
-  // Спина: Тяги горизонтальные
   if ((lower.contains('тяга штанги в наклоне') || lower.contains('тяга гантели') || lower.contains('тяга нижнего блока') || lower.contains('тяга резинки к поясу') || lower.contains('тяга т-грифа')) && !lower.contains('подбородку')) return 'back_row_horizontal';
 
-  // Спина: Тяги вертикальные
   if (lower.contains('подтягивания') || lower.contains('тяга верхнего блока')) return 'back_row_vertical';
-  // Спина: Шраги
   if (lower.contains('шраги') || lower.contains('разведения в наклоне на трапеции')) return 'shrug';
-  // Спина: Поясница (Лодочка = «супермен» из сид-данных)
   if (lower.contains('гиперэкстензия') || lower.contains('лодочка')) return 'lower_back';
-  // Спина: Пулловеры
   if (lower.contains('пуловер') || lower.contains('пулловер')) return 'pullover';
 
-  // Плечевые жимы — ПЕРЕД грудными
   if (lower.contains('жим гантелей сидя') ||
       lower.contains('жим штанги стоя') ||
       lower.contains('жим арнольда') ||
@@ -353,63 +302,39 @@ String getExerciseFamily(String name) {
     return 'shoulder_press';
   }
 
-  // Грудь: Жимы
   if (lower.contains('жим штанги') || lower.contains('жим гантелей') || lower.contains('жим в тренажере') || lower.contains('жим в тренажёре')) return 'bench_press';
-  // Грудь: Разведения/Сведения
   if (lower.contains('сведение рук') ||
       (lower.contains('бабочка') && !lower.contains('обратная бабочка')) ||
       ((lower.contains('разведения гантелей') || lower.contains('разведение гантелей')) &&
           !lower.contains('в стороны') && !lower.contains('заднюю дельту') && !lower.contains('дельт'))) return 'chest_fly';
-  // Грудь: Отжимания
   if (lower.contains('отжимания')) return 'pushup';
 
-  // Плечи: Средняя дельта
   if (lower.contains('махи руками в стороны')) return 'shoulder_side';
   if (lower.contains('махи руками перед собой')) return 'shoulder_front';
   if (lower.contains('разведения гантелей в стороны') || lower.contains('махи гантелями в стороны сидя') || lower.contains('махи в сторону на нижнем блоке')) return 'shoulder_side';
-  // Плечи: Передняя дельта
   if (lower.contains('махи гантелями перед собой')) return 'shoulder_front';
-  // Плечи: Задняя дельта
   if (lower.contains('разведения в наклоне') || lower.contains('махи гантелью в наклоне') || lower.contains('обратные разведения') || lower.contains('разведения гантелей на заднюю дельту') || lower.contains('тяга резинки к лицу') || lower.contains('обратная бабочка')) return 'shoulder_rear';
-  // Плечи: Тяга к подбородку
   if (lower.contains('тяга штанги к подбородку') || lower.contains('тяга гантелей к подбородку')) return 'upright_row';
 
-  // Руки: Бицепс
   if (lower.contains('подъём гантелей на бицепс') || lower.contains('подъём штанги на бицепс') || lower.contains('молотковые сгибания') || lower.contains('концентрированный подъём') || lower.contains('подъем на бицепс') || lower.contains('сгибание рук в тренажере')) return 'bicep_curl';
-  // Руки: Трицепс
   if (lower.contains('французский жим') || lower.contains('разгибание руки') || lower.contains('разгибание рук на блоке') || lower.contains('отжимания от скамьи (трицепс)') || lower.contains('отжимания узким хватом') || lower.contains('жим штанги узким хватом') || lower.contains('разгибание рук в тренажере')) return 'tricep_extension';
 
-  // Пресс: Планки — ВСЕ варианты, включая «Обратную планку»
-  // единая семья — планки больше не встречаются друг с другом ни в одном дне
   if (lower.contains('планка')) return 'plank';
   if (lower.contains('подъём ног') || lower.contains('подъем ног')) return 'leg_raise';
-  // Русский твист и скручивания с резинкой — близкие движения
-  // на косые с разным сопротивлением, в один день не ставим.
-  // Правило ДО общих правил скручиваний, иначе резинку словит ветка
-  // crunch_standard, а твист — crunch_side
   if (lower.contains('русский твист') ||
       lower.contains('скручивания с резинкой')) {
     return 'abs_rotation_band';
   }
-  // Пресс: Скручивания (стандартные)
   if (lower.contains('скручивания') && !lower.contains('боковые') && !lower.contains('обратные')) return 'crunch_standard';
-  // Пресс: Обратные скручивания
   if (lower.contains('обратные скручивания')) return 'crunch_reverse';
-  // Пресс: Косые
   if (lower.contains('боковые скручивания') || lower.contains('наклоны в сторону') || lower.contains('повороты корпуса') || lower.contains('русский твист')) return 'crunch_side';
 
-  // YTW-вариант
   if (lower.contains('ytw')) return 'ytw';
 
-  // Если ничего не подошло — уникальное семейство (по имени)
   return name.toLowerCase();
 }
 
 // ═══ РЕЖИМ ВЕСА ═══
-// 0 — поле веса не нужно (статика, кардио, собственный вес),
-// 1 — опционально (утяжелители, резинка, гиперэкстензия без веса),
-// 2 — обязательно (снаряд или тренажёр).
-
 const Set<String> _timedNames = {
   'Планка', 'Боковая планка', 'Планка с подъемом руки',
   'Боковая планка с подъемом таза',
@@ -424,16 +349,13 @@ const Set<String> _optionalWeightNames = {
   'Махи ногой в сторону (на четвереньках)',
   'Отведение ноги в сторону стоя',
   'Отведение ноги лежа на боку',
-  // новое имя комбо вместо старого
   'Отведение ноги в сторону и назад с резинкой',
   'Ходьба с резинкой (Monster Walk)',
   'Подъём ног лёжа',
   'Подъём ног в висе',
   'Подъём ног в висе на турнике (согнутые)',
-  'Bird Dog', // 👈 ДОБАВЛЕНО ДЛЯ ОПЦИОНАЛЬНОГО ВЕСА
-  // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
-  'Сплит-приседания', // работает и без гантелей — вес опционален
-  // 👆 КОНЕЦ НОВОГО
+  'Bird Dog',
+  'Сплит-приседания',
 };
 
 const Set<String> _weightEquipment = {
@@ -514,13 +436,10 @@ const Map<String, List<String>> kContraindications = {
     'Прыжки Джеки (Jumping Jacks)', 'Берпи',
     'Скалолаз (Mountain Climbers)',
     'Бег на месте с высоким подниманием колен',
-    // перекаты коленями при ограничении на колени не даём
     'Маятник',
-    // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
     'Фронтальные приседания (Front Squat)',
     'Приседания с прыжком',
     'Сплит-приседания',
-    // 👆 КОНЕЦ НОВОГО
   ],
   'back': [
     'Приседания со штангой', 'Приседания в тренажере Смита',
@@ -530,11 +449,9 @@ const Map<String, List<String>> kContraindications = {
     'Тяга штанги в наклоне', 'Тяга штанги в наклоне обратным хватом',
     'Тяга Т-грифа (T-Bar Row)', 'Тяга гантели одной рукой',
     'Тяга гантели к поясу (в наклоне)', 'Гиперэкстензия с весом',
-    // 👇👇👇 НОВОЕ (дек 2025, волна 2) 👇👇👇
     'Становая тяга сумо',
     'Румынская тяга с гантелями',
     'Ролик для пресса (Ab Wheel)',
-    // 👆 КОНЕЦ НОВОГО
   ],
   'shoulders': [
     'Жим гантелей сидя', 'Жим гантелей сидя (для верха груди)',
@@ -547,6 +464,64 @@ const Map<String, List<String>> kContraindications = {
     'YTW-разведения с утяжелителями',
   ],
   'neck': [],
+
+  // 👇 Бережный режим после недавних родов.
+  // Планки (классическая, боковая и с подъёмом) исключены, т.к. создают
+  // внутрибрюшное давление и нагрузку на белую линию живота (риск при
+  // диастазе и после кесарева). «Обратная планка» оставлена — это
+  // разгибание, а не сгибание корпуса, компрессия на живот меньше.
+  'postpartum': [
+    // Высокоударное / прыжки / сильное кардио
+    'Берпи',
+    'Скакалка',
+    'Прыжки Джеки (Jumping Jacks)',
+    'Прыжки на тумбу',
+    'Скалолаз (Mountain Climbers)',
+    'Бег на месте с высоким подниманием колен',
+    'Приседания с прыжком',
+
+    // Прямая нагрузка на пресс / диастаз
+    'Скручивания',
+    'Обратные скручивания',
+    'Велосипед',
+    'Складной нож',
+    'Русский твист',
+    'Подъём ног лёжа',
+    'Подъём ног в висе',
+    'Подъём ног в висе на турнике (согнутые)',
+    'Боковые скручивания',
+    'Наклоны в сторону с гантелью',
+    'Повороты корпуса с гантелью',
+    'Скручивания с резинкой',
+    'Обратные скручивания с мячом',
+    'Маятник',
+    'Вакуум живота',
+    'Ролик для пресса (Ab Wheel)',
+
+    // Планки: классическая и боковая — исключаем (давление на живот).
+    // «Обратная планка» НЕ указана здесь и остаётся в плане.
+    'Планка',
+    'Боковая планка',
+    'Планка с подъемом руки',
+    'Боковая планка с подъемом таза',
+
+    // Тяжёлые осевые / натуживание
+    'Приседания со штангой',
+    'Приседания сумо',
+    'Румынская тяга со штангой',
+    'Наклоны со штангой',
+    'Жим штанги стоя',
+    'Тяга штанги в наклоне',
+    'Тяга штанги в наклоне обратным хватом',
+    'Становая тяга сумо',
+    'Румынская тяга с гантелями',
+    'Фронтальные приседания (Front Squat)',
+    'Сплит-приседания',
+
+    // Йога (на случай если фильтр применяется и к ним)
+    'Скручивание сидя',
+    'Поза лодки',
+  ],
 };
 
 const Map<String, List<String>> kLimitationZones = {
@@ -554,6 +529,8 @@ const Map<String, List<String>> kLimitationZones = {
   'back': ['back', 'lower_back'],
   'shoulders': ['shoulders'],
   'neck': [],
+  // Не блокируем целые зоны — только конкретные упражнения выше
+  'postpartum': [],
 };
 
 List<String> contraindicationsFor(String exerciseName) {
@@ -586,7 +563,7 @@ List<String> zonesBlockedByLimitations(List<String> limitations) {
 
 // ═══ ЕДИНАЯ ПРОВЕРКА ДЛЯ ЭКРАНОВ (правка 8) ═══
 const Map<String, List<String>> kZoneExpand = {
-  'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet', 'adductors'], // 👈 НОВОЕ: adductors (волна 2)
+  'legs': ['quads', 'hamstrings', 'legs', 'calves', 'feet', 'adductors'],
   'glutes': ['glutes', 'hamstrings'],
   'abs': ['abs', 'obliques', 'core'],
   'chest': ['chest'],

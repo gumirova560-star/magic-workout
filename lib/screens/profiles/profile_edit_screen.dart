@@ -5,7 +5,7 @@ import '../../services/database_helper.dart';
 import '../../services/energy_service.dart';
 import '../../services/fairy_reaction_service.dart';
 import '../../data/fairy_mood.dart';
-import '../../services/workout_generator.dart'; // 👇 НОВОЕ: генератор для перегенерации плана
+import '../../services/workout_generator.dart';
 import '../main_screen.dart';
 
 class ProfileEditScreen extends StatefulWidget {
@@ -52,7 +52,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   bool get _weekdaysComplete => _selectedWeekdays.length == _daysPerWeek;
 
-  // 👇 НОВОЕ: склонение слова «день»: 1 день, 2–4 дня, 5 и больше — дней
+  // 👇 склонение слова «день»
   String _daysWord(int n) {
     if (n % 10 == 1 && n % 100 != 11) return 'день';
     final mod10 = n % 10;
@@ -63,10 +63,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     return 'дней';
   }
 
-  // 👇 НОВОЕ: «эффективное» место тренировок из сохранённого профиля.
-  // Legacy-значения (mixed, dumbbells, bodyweight) сворачиваются в
-  // gym/home, чтобы случайное сохранение не вызывало ложную
-  // перегенерацию плана.
+  // 👇 Имя для дружелюбных текстов. Если поле пустое — «подруга» / «друг».
+  String get _displayName {
+    final n = _nameController.text.trim();
+    if (n.isNotEmpty) return n;
+    return _gender == 'female' ? 'подруга' : 'друг';
+  }
+
   String _effectiveEquipment(UserProfile p) {
     switch (p.equipment) {
       case 'gym':
@@ -88,7 +91,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     ('jump_rope', 'Скакалка', Icons.timeline_rounded),
     ('pull_up_bar', 'Турник / брусья', Icons.horizontal_rule_rounded),
     ('bench', 'Скамья', Icons.chair_rounded),
-    ('ankle_weights', 'Утяжелители', Icons.monitor_weight_rounded), // 👈 НОВОЕ
+    ('ankle_weights', 'Утяжелители', Icons.monitor_weight_rounded),
     ('treadmill', 'Дорожка', Icons.directions_run_rounded),
     ('elliptical', 'Эллипс', Icons.air_rounded),
     ('bike', 'Велотренажёр', Icons.pedal_bike_rounded),
@@ -132,6 +135,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _focusAreas.addAll(p.focusAreas.take(_maxFocusAreas));
       _limitations.addAll(p.limitations);
       _bodyType = p.bodyType;
+      // 👇 страховка на случай старых данных: мужчинам postpartum не нужен
+      if (_gender == 'male') {
+        _limitations.remove('postpartum');
+      }
     }
 
     _ageController = TextEditingController(text: _age.toString());
@@ -172,14 +179,18 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
     final finalFocusAreas = _focusAreas.take(_maxFocusAreas).toList();
 
-    // 👇 НОВОЕ: страховка для legacy-профилей — дому не даём цели «сила/масса»
     var finalGoal = _goal;
     if (_equipment == 'home' &&
         (finalGoal == 'strength' || finalGoal == 'gain_mass')) {
       finalGoal = 'tone';
     }
 
-    // 👇 НОВОЕ: зафиксировали смену места тренировок ДО сохранения
+    // 👇 страховка: мужчине postpartum не сохраняем
+    final finalLimitations = _limitations.toList();
+    if (_gender == 'male') {
+      finalLimitations.remove('postpartum');
+    }
+
     final equipmentChanged = widget.profile != null &&
         _effectiveEquipment(widget.profile!) != _equipment;
 
@@ -191,9 +202,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       height: _height,
       weight: _weight,
       level: _level,
-      goal: finalGoal, // 👇 ИЗМЕНЕНО: используем finalGoal вместо _goal
+      goal: finalGoal,
       focusAreas: finalFocusAreas,
-      limitations: _limitations.toList(),
+      limitations: finalLimitations, // 👈 используем очищенный список
       equipment: _equipment,
       homeEquipment: _equipment == 'home'
           ? _homeEquipment.toList()
@@ -223,11 +234,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       } else {
         await DatabaseHelper.instance.updateProfile(profile);
 
-        // 👇 НОВОЕ: смена места тренировок (в обе стороны) — план
-        // пересоздаётся целиком. deleteUnfinishedWorkoutDays чистит
-        // незавершённые дни старого цикла, generateMonthPlan создаёт
-        // новый цикл уже под новое оборудование. Завершённые дни —
-        // остаются в истории.
         if (equipmentChanged) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -273,6 +279,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           children: [
             TextFormField(
               controller: _nameController,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                   labelText: 'Имя профиля',
                   hintText: 'Я, Жена, Муж...',
@@ -296,7 +303,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                         label: 'Мужской',
                         icon: Icons.male_rounded,
                         isSelected: _gender == 'male',
-                        onTap: () => setState(() => _gender = 'male'))),
+                        // 👇 при смене на мужской снимаем postpartum
+                        onTap: () => setState(() {
+                          _gender = 'male';
+                          _limitations.remove('postpartum');
+                        }))),
               ],
             ),
             const SizedBox(height: 24),
@@ -389,7 +400,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ═══ ГДЕ ТРЕНИРУЕШЬСЯ (перенесено выше — до типов фигуры и зон) ═══
             _sectionTitle('Где тренируешься?'),
             Row(
               children: [
@@ -410,8 +420,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     label: 'Дом',
                     icon: Icons.home_rounded,
                     isSelected: _equipment == 'home',
-                    // 👇 ИЗМЕНЕНО: при переключении на дом обрезаем зоны до 2
-                    // и сбрасываем несовместимую цель (сила/масса → тонус)
                     onTap: () {
                       final hadTooMany = _focusAreas.length > 2;
                       final hadHeavyGoal =
@@ -443,7 +451,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               ],
             ),
 
-            // 👇 Если выбран «Дом» — показываем чекбоксы инвентаря
             if (_equipment == 'home') ...[
               const SizedBox(height: 16),
               Container(
@@ -540,7 +547,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ],
             const SizedBox(height: 24),
 
-            // ═══ ТИП ФИГУРЫ ═══
             _sectionTitle('Тип фигуры'),
             Container(
               padding: const EdgeInsets.all(12),
@@ -566,7 +572,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ..._buildBodyTypeOptions(),
             const SizedBox(height: 24),
 
-            // ═══ ФОКУСНЫЕ ЗОНЫ ═══
             _sectionTitle('Фокусные зоны (макс. $_maxFocusAreas)'),
             Wrap(
               spacing: 8, runSpacing: 8,
@@ -657,7 +662,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             const SizedBox(height: 24),
 
-            // 👇 НОВОЕ: для дома доступны только «Похудеть» и «Тонус»
             _sectionTitle('Цель'),
             ..._buildOptions(
               options: _equipment == 'home'
@@ -676,6 +680,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             const SizedBox(height: 24),
 
+            // ═══ ОГРАНИЧЕНИЯ / ТРАВМЫ ═══
             _sectionTitle('Ограничения / травмы'),
             Wrap(
               spacing: 8, runSpacing: 8,
@@ -684,8 +689,41 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 _chip('knees', 'Колени', _limitations),
                 _chip('shoulders', 'Плечи', _limitations),
                 _chip('neck', 'Шея', _limitations),
+                // 👇 для мужчин неактивен
+                _chip(
+                  'postpartum',
+                  'После родов',
+                  _limitations,
+                  isDisabled: _gender == 'male',
+                ),
               ],
             ),
+            if (_limitations.contains('postpartum')) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 18, color: Colors.amber),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$_displayName, бережный режим: исключим прыжки, скручивания на пресс и тяжёлые осевые нагрузки со штангой. '
+                            'Начинай тренировки только после разрешения врача (обычно через 6–8 недель; после кесарева — по показаниям).',
+                        style: const TextStyle(fontSize: 12, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             _sectionTitle('Дней в неделю'),
@@ -1208,19 +1246,27 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     }).toList();
   }
 
-  Widget _chip(String value, String label, Set<String> collection) {
+  // 👇 добавлен isDisabled
+  Widget _chip(String value, String label, Set<String> collection,
+      {bool isDisabled = false}) {
     final theme = Theme.of(context);
     final isSelected = collection.contains(value);
     return FilterChip(
       label: Text(
         label,
         style: TextStyle(
-          color: isSelected ? Colors.white : theme.colorScheme.onSurface,
+          color: isDisabled
+              ? theme.colorScheme.onSurface.withValues(alpha: 0.35)
+              : isSelected
+              ? Colors.white
+              : theme.colorScheme.onSurface,
           fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
         ),
       ),
       selected: isSelected,
-      onSelected: (v) => setState(() {
+      onSelected: isDisabled
+          ? null
+          : (v) => setState(() {
         if (v) {
           collection.add(value);
         } else {
@@ -1233,7 +1279,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       side: BorderSide(
         color: isSelected
             ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface.withValues(alpha: 0.3),
+            : theme.colorScheme.onSurface
+            .withValues(alpha: isDisabled ? 0.15 : 0.3),
       ),
     );
   }

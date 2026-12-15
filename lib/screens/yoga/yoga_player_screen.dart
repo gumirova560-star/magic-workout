@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/fairy_mood.dart';
+import '../../data/exercise_images.dart'; // 👈 импорт картинок феи
 import '../../models/stretch.dart';
 import '../../models/yoga_session.dart';
 import '../../models/workout_day.dart';
@@ -89,9 +90,10 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
       final profileId = await _getActiveProfileId();
       if (profileId == null) return;
 
-      final startedAt = _startedAt ?? DateTime.now().subtract(
-        Duration(seconds: widget.session.durationMinutes * 60),
-      );
+      final startedAt = _startedAt ??
+          DateTime.now().subtract(
+            Duration(seconds: widget.session.durationMinutes * 60),
+          );
       final minutes = DateTime.now().difference(startedAt).inMinutes;
 
       final day = WorkoutDay(
@@ -108,14 +110,12 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
       _workoutDayId = await DatabaseHelper.instance.createWorkoutDay(day);
 
       // ═══ ЭНЕРГИЯ ЗА ЙОГУ: +15⚡ один раз в календарный день ═══
-      // Вызов безопасен: при повторной сессии в тот же день
-      // UNIQUE-констрейнт не даст начислить второй раз.
       await EnergyService.grantYogaBonus(profileId);
 
       // ═══ Реакция феи + уведомляем слушателей ═══
       await FairyReactionService().setActiveProfile(
         profileId,
-        null, // имя уже есть в сервисе
+        null,
       );
 
       FairyReactionService().trigger(
@@ -158,7 +158,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
         _playing = false;
         _finished = true;
       });
-      _saveToHistory(); // ═══ Сохраняем ═══
+      _saveToHistory();
       return;
     }
 
@@ -194,6 +194,25 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  // 👇 Картинка асаны внутри круга таймера (или иконка, если картинки нет)
+  Widget _buildPoseImage(Stretch? stretch, Color color) {
+    if (stretch != null) {
+      final paths = getFairyImagesByExerciseName(stretch.name);
+      if (paths.isNotEmpty) {
+        return FairyExerciseImage(
+          assets: paths,
+          height: 88,
+          interval: const Duration(milliseconds: 1500),
+        );
+      }
+    }
+    return Icon(
+      Icons.self_improvement_rounded,
+      size: 38,
+      color: color.withValues(alpha: 0.6),
+    );
+  }
+
   // ═══════════════════════════════════════════════════════════
   //  BUILD
   // ═══════════════════════════════════════════════════════════
@@ -206,13 +225,31 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
       appBar: AppBar(
         title: Text(widget.session.name),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _steps.isEmpty
-          ? _buildEmpty(context)
-          : _finished
-          ? _buildFinished(context)
-          : _buildPlayer(context, theme),
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _steps.isEmpty
+            ? _buildEmpty(context)
+            : _finished
+            ? _buildFinished(context)
+            : LayoutBuilder(
+          builder: (context, constraints) {
+            // 👇 Защита от overflow на невысоких экранах / в вебе
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
+                ),
+                child: IntrinsicHeight(
+                  child: _buildPlayer(context, theme),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -223,7 +260,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     final progress = total > 0 ? (total - _remaining) / total : 0.0;
 
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       child: Column(
         children: [
           Row(
@@ -251,15 +288,16 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
 
           const Spacer(),
 
+          // ═══ Круговой таймер ═══
           SizedBox(
-            width: 220,
-            height: 220,
+            width: 210,
+            height: 210,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox(
-                  width: 220,
-                  height: 220,
+                  width: 210,
+                  height: 210,
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 10,
@@ -272,16 +310,13 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.self_improvement_rounded,
-                      size: 40,
-                      color: theme.colorScheme.primary.withValues(alpha: 0.6),
-                    ),
-                    const SizedBox(height: 8),
+                    // 👇 Картинка асаны вместо иконки
+                    _buildPoseImage(stretch, theme.colorScheme.primary),
+                    const SizedBox(height: 4),
                     Text(
                       _format(_remaining),
                       style: const TextStyle(
-                        fontSize: 42,
+                        fontSize: 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2,
                       ),
@@ -292,7 +327,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
             ),
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
 
           if (stretch != null) ...[
             Text(
@@ -300,7 +335,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
               style: theme.textTheme.displaySmall,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               '${stretch.durationLabel}${stretch.bothSides ? " · 2 стороны" : ""}',
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -308,10 +343,10 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
               ),
             ),
             if (step.notes != null && step.notes!.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 8),
+                padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
@@ -335,7 +370,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
             children: [
               IconButton(
                 onPressed: _currentIndex > 0 ? _prevStep : null,
-                icon: const Icon(Icons.skip_previous_rounded, size: 36),
+                icon: const Icon(Icons.skip_previous_rounded, size: 34),
                 color: _currentIndex > 0
                     ? theme.colorScheme.onSurface
                     : theme.colorScheme.onSurface.withValues(alpha: 0.2),
@@ -344,8 +379,8 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
               GestureDetector(
                 onTap: _playing ? _pauseTimer : _startTimer,
                 child: Container(
-                  width: 80,
-                  height: 80,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
@@ -354,7 +389,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                     boxShadow: [
                       BoxShadow(
                         color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
-                        blurRadius: 20,
+                        blurRadius: 18,
                         offset: const Offset(0, 8),
                       ),
                     ],
@@ -364,20 +399,20 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
                     color: Colors.white,
-                    size: 40,
+                    size: 36,
                   ),
                 ),
               ),
 
               IconButton(
                 onPressed: _nextStep,
-                icon: const Icon(Icons.skip_next_rounded, size: 36),
+                icon: const Icon(Icons.skip_next_rounded, size: 34),
                 color: theme.colorScheme.onSurface,
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           TextButton.icon(
             onPressed: _finishEarly,
@@ -403,8 +438,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
               color: theme.colorScheme.primary.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
-            Text('Сессия пуста',
-                style: theme.textTheme.displaySmall),
+            Text('Сессия пуста', style: theme.textTheme.displaySmall),
             const SizedBox(height: 8),
             Text(
               'В этой практике ещё нет упражнений',
@@ -422,7 +456,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
   Widget _buildFinished(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

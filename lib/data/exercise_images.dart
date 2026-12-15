@@ -169,6 +169,7 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Поза вытянутого угла': [fairyAsset('fairy_side_angle_2')],
   'Поза ящерицы': [fairyAsset('fairy_lizard')],
   'Поза счастливого ребёнка': [fairyAsset('fairy_happy_baby')],
+  'Поза героя': [fairyAsset('fairy_hero')],
 };
 
 // ═══════════════════════════════════════════════════════════════

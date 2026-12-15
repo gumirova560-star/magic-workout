@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/stretch.dart';
 import '../../models/yoga_session.dart';
 import '../../services/database_helper.dart';
+import '../../data/exercise_images.dart'; // 👈 импорт картинок феи
 import '../exercise/stretch_detail_screen.dart'; // ⚠️ Экран деталей
 import 'yoga_player_screen.dart'; // ⚠️ Экран таймера
 
@@ -36,7 +37,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Future<void> _loadSteps() async {
     setState(() => _loading = true);
     final steps =
-        await DatabaseHelper.instance.getYogaSteps(widget.session.id!);
+    await DatabaseHelper.instance.getYogaSteps(widget.session.id!);
 
     final map = <int, Stretch>{};
     for (final step in steps) {
@@ -57,12 +58,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       MaterialPageRoute(
         builder: (_) => YogaPlayerScreen(
           session: widget.session,
-          profileId: widget.profileId, // 👈 БЫЛО: widget.profileId уже был, но проверьте
+          profileId: widget.profileId,
         ),
       ),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -75,83 +75,83 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _steps.isEmpty
-              ? _buildEmpty(context)
-              : Column(
+          ? _buildEmpty(context)
+          : Column(
+        children: [
+          // ═══ Шапка с описанием сессии ═══
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.session.description,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    // ═══ Шапка с описанием сессии ═══
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.session.description,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.timer_outlined,
-                                color: Colors.white70,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${widget.session.durationMinutes} мин · ${_steps.length} асан',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    const Icon(
+                      Icons.timer_outlined,
+                      color: Colors.white70,
+                      size: 16,
                     ),
-
-                    // ═══ Список асан ═══
-                    Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _steps.length,
-                        itemBuilder: (_, i) =>
-                            _buildStepCard(context, _steps[i], i),
-                      ),
-                    ),
-
-                    // ═══ Кнопка «Начать» ═══
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: _startSession,
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Начать практику'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00B894),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${widget.session.durationMinutes} мин · ${_steps.length} асан',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+
+          // ═══ Список асан ═══
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _steps.length,
+              itemBuilder: (_, i) =>
+                  _buildStepCard(context, _steps[i], i),
+            ),
+          ),
+
+          // ═══ Кнопка «Начать» ═══
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _startSession,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Начать практику'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00B894),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -161,6 +161,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     final stretch = _stretchMap[step.stretchId];
     if (stretch == null) return const SizedBox.shrink();
 
+    // 👇 Картинки феи для этой асаны (если есть)
+    final paths = getFairyImagesByExerciseName(stretch.name);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -169,17 +172,35 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Номер асаны
+                // 👇 Миниатюра асаны (или номер, если картинки нет)
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 56,
+                  height: 56,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(
+                  child: paths.isNotEmpty
+                      ? ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      paths.first,
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  )
+                      : Text(
                     '${index + 1}',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,

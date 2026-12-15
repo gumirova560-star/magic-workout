@@ -129,17 +129,25 @@ if (saved != null && mounted) setState(() => _globalRestSeconds = saved);
 }
 
 Future<void> _init() async {
-setState(() => _loading = true);
-_profile = await DatabaseHelper.instance.getProfileById(widget.profileId);
+  setState(() => _loading = true);
+  _profile = await DatabaseHelper.instance.getProfileById(widget.profileId);
 
-if (widget.workoutDay != null) {
-await _loadExistingDay(widget.workoutDay!);
-}
+  if (widget.workoutDay != null) {
+    // 👇 Берём свежую версию дня из БД: статус мог измениться
+    // (например, тренировка уже начата — in_progress)
+    WorkoutDay dayToLoad = widget.workoutDay!;
+    if (dayToLoad.id != null) {
+      final fresh = await DatabaseHelper.instance.getWorkoutDayById(dayToLoad.id!);
+      if (fresh != null) dayToLoad = fresh;
+    }
+    _day = dayToLoad; // 👈 чтобы _started/_completed считались от свежего статуса
+    await _loadExistingDay(dayToLoad);
+  }
 
-if (!mounted) return;
-setState(() => _loading = false);
-_preloadHistory();
-_showWeekNotification();
+  if (!mounted) return;
+  setState(() => _loading = false);
+  _preloadHistory();
+  _showWeekNotification();
 }
 
 bool _isCardio(Exercise ex) {
@@ -436,6 +444,7 @@ for (int i = 0; i < uniqueExs.length; i++) {
 final bn = uniqueExs[i].blockNumber;
 if (bn != null && !uniqueExs[i].isWarmup) _pendingBlocks[i] = bn;
 }
+_blocksReady = _hasBlocks; // 👈 блоки уже созданы → кнопка «Создать блоки» неактивна
 }
 _items = uniqueExs;
 

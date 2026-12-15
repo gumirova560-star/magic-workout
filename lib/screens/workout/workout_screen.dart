@@ -22,7 +22,7 @@ import 'custom_workout_builder_screen.dart';
 import '../../widgets/daily_challenge_card.dart';
 import '../../widgets/header_actions_row.dart';
 import '../../services/energy_service.dart';
-import '../../widgets/fairy_image.dart'; // 👈 ДОБАВЛЕН ИМПОРТ
+import '../../widgets/fairy_image.dart';
 
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
@@ -238,7 +238,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // 👇 ЗАМЕНЕНО НА FairyImage
                   const FairyImage(mood: FairyMood.happy, size: 80),
                   const SizedBox(width: 12),
                   Expanded(
@@ -339,7 +338,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             builder: (ctx) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               title: Row(children: [
-                // 👇 ЗАМЕНЕНО НА FairyImage
                 const FairyImage(mood: FairyMood.party, size: 44),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Пора расти! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
@@ -381,7 +379,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             builder: (ctx) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               title: Row(children: [
-                // 👇 ЗАМЕНЕНО НА FairyImage
                 const FairyImage(mood: FairyMood.think, size: 44),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Пора обновить базы! 🧚‍♀️', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
@@ -585,7 +582,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             ),
           ),
         );
-        _loadData();
+        if (mounted) await _loadData();
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -605,13 +602,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         }
 
         if (!mounted) return;
-        final result = await Navigator.push(
+
+        // 👇 ИЗМЕНЕНО: перезагружаем данные ВСЕГДА, даже если пользователь
+        // просто вышел «назад» — иначе статус in_progress не попадёт в список
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => WorkoutDetailScreen(workoutDay: updated, profileId: _activeProfile!.id!),
           ),
         );
-        if (result == true) {
+        if (mounted) {
           await _loadData();
           await _checkAndUnlockNextWeek();
         }
@@ -619,13 +619,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       return;
     }
 
-    final result = await Navigator.push(
+    // 👇 ИЗМЕНЕНО: перезагружаем данные ВСЕГДА после возврата
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => WorkoutDetailScreen(workoutDay: day, profileId: _activeProfile!.id!),
       ),
     );
-    if (result == true) {
+    if (mounted) {
       await _loadData();
       await _checkAndUnlockNextWeek();
     }

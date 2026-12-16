@@ -123,7 +123,7 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Гиперэкстензия с весом': [fairyAsset('fairy_hyperextension_weight')],
   'Скручивание на фитболе': [fairyAsset('fairy_ball_crunch')],
   'Обратные скручивания с мячом': [fairyAsset('fairy_reverse_crunch_ball')],
-
+  'Наклоны в сторону с гантелью': [fairyAsset('fairy_side_bend')],
   // ═══ ГРУДЬ ═══
   'Отжимания от пола': [
     fairyAsset('fairy_pushup_up'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/exercise.dart';
 import '../../services/database_helper.dart';
+import '../../services/workout_generator.dart';
 import '../../data/base_exercises.dart';
 import '../exercise/exercise_detail_screen.dart';
 
@@ -8,16 +9,22 @@ class ReplaceExerciseScreen extends StatefulWidget {
   final Exercise original;
   final String? reasonCode;
   final bool allowPermanent;
-  final List<String> limitations; // 👈 правка 8: ограничения профиля
+  final List<String> limitations;
+
+  final String equipment;
+  final List<String> homeEquipment;
+  final String level;
 
   const ReplaceExerciseScreen({
     super.key,
     required this.original,
     this.reasonCode,
     this.allowPermanent = true,
-    this.limitations = const [], // пусто = фильтр не работает (back-compat)
+    this.limitations = const [],
+    this.equipment = 'gym',
+    this.homeEquipment = const [],
+    this.level = 'intermediate',
   });
-
 
   @override
   State<ReplaceExerciseScreen> createState() => _ReplaceExerciseScreenState();
@@ -29,7 +36,8 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
   bool _loading = true;
   String _search = '';
   String _selectedEquipment = 'all';
-  bool _showAllMuscles = false;
+  bool _showAllMuscles = true;
+  bool _hideBlocked = false;
   final _searchController = TextEditingController();
 
   @override
@@ -44,15 +52,39 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
     super.dispose();
   }
 
+  bool _isBlockedByLimits(Exercise e) =>
+      exerciseBlockedByLimitations(e, widget.limitations);
+
+  bool _isGymExcluded(Exercise e) =>
+      widget.equipment == 'gym' && WorkoutGenerator.isExcludedForGym(e.name);
+
+  bool _isBlockedForProfile(Exercise e) =>
+      _isBlockedByLimits(e) || _isGymExcluded(e);
+
   Future<void> _loadData() async {
     setState(() => _loading = true);
     final all = await DatabaseHelper.instance.getExercises();
-    // 👇 правка 8: отсекаем заблокированные ограничения сразу —
-    // фильтр наследуют и рекомендации, и общий список
+
+    // В зале домашние (gym-исключённые) не показываем вообще.
+    // Ограничения по здоровью НЕ скрываем — помечаем в карточке.
     final others = all.where((e) {
       if (e.id == widget.original.id) return false;
-      if (widget.limitations.isEmpty) return true;
-      return !exerciseViolatesLimitations(e, widget.limitations);
+      if (_isGymExcluded(e)) return false;
+      if (!WorkoutGenerator.matchesEquipment(
+        e,
+        widget.equipment,
+        homeEquipment: widget.homeEquipment,
+      )) {
+        return false;
+      }
+      if (!WorkoutGenerator.isDifficultyAllowed(
+        e,
+        widget.level,
+        widget.equipment,
+      )) {
+        return false;
+      }
+      return true;
     }).toList();
 
     setState(() {
@@ -61,7 +93,6 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
     });
     _updateRecommendations();
   }
-
 
   void _updateRecommendations() {
     setState(() {
@@ -94,7 +125,10 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
     final originalFamily = getExerciseFamily(original.name);
     final originalIsBase = isBaseExercise(original);
 
-    var familyCandidates = all.where((e) => getExerciseFamily(e.name) == originalFamily).toList();
+    final safeAll = all.where((e) => !_isBlockedByLimits(e)).toList();
+
+    var familyCandidates =
+    safeAll.where((e) => getExerciseFamily(e.name) == originalFamily).toList();
 
     if (_selectedEquipment != 'all') {
       familyCandidates = familyCandidates.where(_matchesEquipment).toList();
@@ -104,7 +138,7 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
       return familyCandidates.take(4).toList();
     }
 
-    var muscleCandidates = all.where((e) {
+    var muscleCandidates = safeAll.where((e) {
       final muscleMatch = e.muscleGroups.any(original.muscleGroups.contains);
       final typeMatch = isBaseExercise(e) == originalIsBase;
       return muscleMatch && typeMatch;
@@ -125,6 +159,9 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
 
   List<Exercise> get _filteredAll {
     var result = _allExercises;
+    if (_hideBlocked) {
+      result = result.where((e) => !_isBlockedByLimits(e)).toList();
+    }
     result = result.where(_matchesMuscleGroupAndType).toList();
 
     if (_selectedEquipment != 'all') {
@@ -150,12 +187,21 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
     return map[code] ?? code;
   }
 
-  // 👇 ОБНОВЛЕННЫЙ МЕТОД _pickExercise
   Future<void> _pickExercise(Exercise exercise) async {
+    if (_isBlockedForProfile(exercise)) {
+      final reason = _isGymExcluded(exercise)
+          ? 'Это упражнение недоступно в зале (домашнее)'
+          : 'Упражнение противопоказано при ваших ограничениях';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(reason),
+        duration: const Duration(seconds: 2),
+      ));
+      return;
+    }
+
     String? typeResult;
 
     if (widget.allowPermanent) {
-      // Для БАЗОВЫХ упражнений показываем выбор
       typeResult = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -164,7 +210,8 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Заменить на «${exercise.name}»', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('Заменить на «${exercise.name}»',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -184,9 +231,8 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
           ),
         ),
       );
-      if (typeResult == null) return; // Пользователь нажал "Отмена"
+      if (typeResult == null) return;
     } else {
-      // Для ИЗОЛЯЦИИ сразу заменяем на сегодня, без диалога
       typeResult = 'today';
     }
 
@@ -245,14 +291,27 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
             ],
           ),
 
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Скрыть неподходящие',
+                style: TextStyle(fontSize: 14)),
+            subtitle: const Text(
+                'Не показывать противопоказанные упражнения',
+                style: TextStyle(fontSize: 11)),
+            value: _hideBlocked,
+            onChanged: (v) => setState(() => _hideBlocked = v),
+          ),
+
           Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Искать во всех группах мышц',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.7)),
                   ),
                 ),
                 Switch(
@@ -268,13 +327,16 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
           if (_recommended.isNotEmpty && _search.isEmpty) ...[
             Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: theme.colorScheme.primary, size: 20),
+                Icon(Icons.auto_awesome_rounded,
+                    color: theme.colorScheme.primary, size: 20),
                 const SizedBox(width: 8),
-                Text('Рекомендуем (Аналоги)', style: theme.textTheme.headlineMedium),
+                Text('Рекомендуем (Аналоги)',
+                    style: theme.textTheme.headlineMedium),
               ],
             ),
             const SizedBox(height: 12),
-            ..._recommended.map((e) => _buildExerciseCard(context, e, isRecommended: true)),
+            ..._recommended.map((e) =>
+                _buildExerciseCard(context, e, isRecommended: true)),
             const SizedBox(height: 24),
           ],
 
@@ -284,8 +346,13 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                    _showAllMuscles ? 'Все упражнения' : 'Подходящие упражнения',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.5), fontWeight: FontWeight.w600)
+                  _showAllMuscles
+                      ? 'Все упражнения'
+                      : 'Подходящие упражнения',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface
+                          .withValues(alpha: 0.5),
+                      fontWeight: FontWeight.w600),
                 ),
               ),
               const Expanded(child: Divider()),
@@ -296,7 +363,9 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
           if (_filteredAll.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('Аналогов не найдено', style: TextStyle(color: Colors.grey))),
+              child: Center(
+                  child: Text('Аналогов не найдено',
+                      style: TextStyle(color: Colors.grey))),
             )
           else
             ..._filteredAll.map((e) => _buildExerciseCard(context, e)),
@@ -337,8 +406,15 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Меняем:', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
-                Text(widget.original.name, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text('Меняем:',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.6))),
+                Text(widget.original.name,
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -347,9 +423,14 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
     );
   }
 
-  Widget _buildExerciseCard(BuildContext context, Exercise exercise, {bool isRecommended = false}) {
+  Widget _buildExerciseCard(BuildContext context, Exercise exercise,
+      {bool isRecommended = false}) {
     final theme = Theme.of(context);
     final groups = exercise.muscleGroups.map(_groupLabel).join(', ');
+
+    final isBlocked = _isBlockedByLimits(exercise);
+    final isBase = isBaseExercise(exercise);
+    final zoneLabel = getZoneLabel(getExerciseZone(exercise));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -364,26 +445,120 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  gradient: isRecommended ? const LinearGradient(colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)]) : null,
-                  color: isRecommended ? null : theme.colorScheme.primary.withValues(alpha: 0.15),
+                  gradient: isRecommended
+                      ? const LinearGradient(
+                      colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)])
+                      : null,
+                  color: isRecommended
+                      ? null
+                      : theme.colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(isRecommended ? Icons.auto_awesome_rounded : Icons.fitness_center, color: isRecommended ? Colors.white : theme.colorScheme.primary, size: 22),
+                child: Icon(
+                  isRecommended
+                      ? Icons.auto_awesome_rounded
+                      : (isBlocked
+                      ? Icons.block_rounded
+                      : Icons.fitness_center),
+                  color: isRecommended
+                      ? Colors.white
+                      : (isBlocked
+                      ? Colors.red
+                      : theme.colorScheme.primary),
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(exercise.name, style: theme.textTheme.headlineMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(groups, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    if (isRecommended) ...[
+                    Text(
+                      exercise.name,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: isBlocked ? Colors.red : null,
+                        decoration:
+                        isBlocked ? TextDecoration.lineThrough : null,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        if (isBase)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6C5CE7)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'БАЗА · ${zoneLabel.toUpperCase()}',
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF6C5CE7),
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF00B894)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'ИЗОЛЯЦИЯ',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF00B894),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            groups,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.6)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isBlocked) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Не рекомендуется при ваших ограничениях',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.red,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                    if (isRecommended && !isBlocked) ...[
                       const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6)),
-                        child: Text('Аналог', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: theme.colorScheme.primary
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6)),
+                        child: Text('Аналог',
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.primary)),
                       ),
                     ],
                   ],
@@ -391,17 +566,27 @@ class _ReplaceExerciseScreenState extends State<ReplaceExerciseScreen> {
               ),
 
               IconButton(
-                icon: Icon(Icons.info_outline_rounded, color: theme.colorScheme.primary, size: 22),
+                icon: Icon(Icons.info_outline_rounded,
+                    color: theme.colorScheme.primary, size: 22),
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => ExerciseDetailScreen(exercise: exercise)),
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            ExerciseDetailScreen(exercise: exercise)),
                   );
                 },
                 tooltip: 'Детали упражнения',
               ),
 
-              Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
+              Icon(
+                isBlocked
+                    ? Icons.block_rounded
+                    : Icons.chevron_right_rounded,
+                color: isBlocked
+                    ? Colors.red
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
             ],
           ),
         ),

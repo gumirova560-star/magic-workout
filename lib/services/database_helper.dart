@@ -23,8 +23,8 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-  // 👇 ИЗМЕНЕНО: версия 27 → 28 (волна 2: +11 упражнений в каталог)
-  static const int _dbVersion = 28;
+  // 👇 ИЗМЕНЕНО: версия 28 → 29 (новое упражнение: Скручивание на фитболе)
+  static const int _dbVersion = 29;
   static const String _dbName = 'workout_tracker.db';
 
   Future<Database> get database async {
@@ -364,7 +364,6 @@ class DatabaseHelper {
 
     if (oldVersion < 23) {
       try {
-        // Вызываем обновленный метод (он теперь принимает DatabaseExecutor)
         await _syncExercisesInto(db);
       } catch (_) {}
     }
@@ -402,8 +401,8 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
-    // 👇 НОВОЕ: пересоздание таблицы замеров под новый набор полей
-    // (шея, бедро и голень вместо «ноги»). Старые тестовые замеры удаляются.
+    // 👇 Пересоздание таблицы замеров под новый набор полей
+    // (шея, бедро и голень вместо «ноги»).
     if (oldVersion < 27) {
       try {
         await db.execute('DROP TABLE IF EXISTS body_measurements');
@@ -424,11 +423,15 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
-    // 👇 НОВОЕ: досинк каталога (волна 2, дек 2025: +11 упражнений).
-    // Синк и вставляет недостающих, и обновляет существующих — так
-    // свежие значения family/weightMode/contraindications дотащатся
-    // и в старые записи каталога.
+    // 👇 Досинк каталога (волна 2, дек 2025: +11 упражнений).
     if (oldVersion < 28) {
+      try {
+        await _syncExercisesInto(db);
+      } catch (_) {}
+    }
+
+    // 👇 НОВОЕ: досинк каталога — добавлено «Скручивание на фитболе».
+    if (oldVersion < 29) {
       try {
         await _syncExercisesInto(db);
       } catch (_) {}
@@ -501,13 +504,11 @@ class DatabaseHelper {
 
   Future<void> syncExercises() async {
     final db = await database;
-    // ОБОРАЧИВАЕМ В ТРАНЗАКЦИЮ: все вставки/обновления уйдут одним пакетом, это в 10-20 раз быстрее
     await db.transaction((txn) async {
       await _syncExercisesInto(txn);
     });
   }
 
-  // Меняем тип с Database на DatabaseExecutor (работает и с БД, и с транзакцией)
   Future<void> _syncExercisesInto(DatabaseExecutor db) async {
     await _dedupeBuiltinExercises(db);
     final existing = await db.query('exercises', columns: ['id', 'name']);
@@ -548,7 +549,6 @@ class DatabaseHelper {
     }
   }
 
-  // Меняем тип с Database на DatabaseExecutor
   Future<void> _dedupeBuiltinExercises(DatabaseExecutor db) async {
     final rows = await db.query('exercises',
         where: 'isCustom = 0', columns: ['id', 'name']);

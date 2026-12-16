@@ -16,7 +16,6 @@ String fairyAsset(String name) => 'assets/fairy/$name.webp';
 // ═══════════════════════════════════════════════════════════════
 final Map<String, List<String>> kExactExerciseImages = {
   // ═══ ЯГОДИЦЫ ═══
-
   'Ягодичный мост': [
     fairyAsset('fairy_bridge_1'),
     fairyAsset('fairy_bridge_2'),
@@ -26,7 +25,7 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_bridge_6'),
   ],
   'Ягодичный мост со штангой': [fairyAsset('fairy_glute_bridge_barbell')],
-  'Румынская тяга на одной ноге': [
+  'Румынская тяга на одной ноге с гантелью': [
     fairyAsset('fairy_single_leg_rdl'),
   ],
 
@@ -38,7 +37,7 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_bulgarian_lunge 3'),
     fairyAsset('fairy_bulgarian_lunge 4'),
   ],
-  'Боковые выпады с гантелями': [fairyAsset('fairy_lunges')],
+  'Боковые выпады с гантелями': [fairyAsset('fairy_side_lunge_dumbbell')],
   'Боковые выпады с собственным весом': [fairyAsset('fairy_lunges')],
   'Выпады назад с гантелями': [fairyAsset('fairy_lunge_backward')],
   'Стульчик у стены': [fairyAsset('fairy_wall_sit')],
@@ -48,6 +47,12 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_step_up 2'),
     fairyAsset('fairy_step_up 3'),
     fairyAsset('fairy_step_up 4'),
+  ],
+  'Зашагивания на платформу с гантелями': [
+    fairyAsset('fairy_step_up_dumbbell 1'),
+    fairyAsset('fairy_step_up_dumbbell 2'),
+    fairyAsset('fairy_step_up_dumbbell 3'),
+    fairyAsset('fairy_step_up_dumbbell 4'),
   ],
   'Bird Dog': [fairyAsset('fairy_bird_dog')],
   'Dead Bug': [fairyAsset('fairy_dead_bug')],
@@ -89,6 +94,13 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_side_leg_raise_up 3'),
     fairyAsset('fairy_side_leg_raise_up 4'),
   ],
+  'Жим ногами в тренажёре (Leg Press)': [fairyAsset('fairy_leg_press')],
+  'Сведение ног в тренажёре': [fairyAsset('fairy_adduction')],
+  'Разведение ног в тренажёре': [fairyAsset('fairy_abduction')],
+  'Сгибание ног в тренажёре': [fairyAsset('fairy_leg_curl')],
+  'Разгибание ног в тренажёре': [fairyAsset('fairy_leg_extension')],
+  'Реверанс-выпад': [fairyAsset('fairy_curtsy_lunge')],
+  'Разгибание бедра в тренажёре': [fairyAsset('fairy_hip_kickback')],
 
   // ═══ КАРДИО ═══
   'Бег на месте с высоким подниманием колен': [fairyAsset('fairy_high_knees')],
@@ -106,6 +118,11 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Планка': [fairyAsset('fairy_plank')],
   'Боковая планка': [fairyAsset('fairy_side_plank')],
   'Лодочка': [fairyAsset('fairy_superman')],
+  'Ролик для пресса (Ab Wheel)': [fairyAsset('fairy_ab_wheel')],
+  'Гиперэкстензия': [fairyAsset('fairy_hyperextension')],
+  'Гиперэкстензия с весом': [fairyAsset('fairy_hyperextension_weight')],
+  'Скручивание на фитболе': [fairyAsset('fairy_ball_crunch')],
+  'Обратные скручивания с мячом': [fairyAsset('fairy_reverse_crunch_ball')],
 
   // ═══ ГРУДЬ ═══
   'Отжимания от пола': [
@@ -137,6 +154,7 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_bicep_curl_down'), // руки вдоль корпуса
     fairyAsset('fairy_bicep_curl_up'),   // гантели у плеч
   ],
+  'Разгибание рук на блоке': [fairyAsset('fairy_triceps_pushdown')],
 
   // ═══ ЙОГА ═══
   // 👇 Две фазы — виджет сам включит анимацию (медленный темп для йоги)
@@ -187,7 +205,6 @@ final Map<String, List<String>> kExerciseImages = {
     fairyAsset('fairy_squats_3'),
     fairyAsset('fairy_squats_4'),
   ],
-  // 👇 Скручивания — те же 4 фазы, что в каталоге упражнений
   'crunches_100': [
     fairyAsset('fairy_crunches 1'),
     fairyAsset('fairy_crunches 2'),
@@ -199,12 +216,10 @@ final Map<String, List<String>> kExerciseImages = {
   'leg_raises_50': [fairyAsset('fairy_leg_raises')],
   'high_knees_100': [fairyAsset('fairy_high_knees')],
   'jump_rope_100': [fairyAsset('fairy_jump_rope')],
-  // 👇 Отжимания — те же 2 фазы, что в каталоге (хардкод убран)
   'pushups_50': [
     fairyAsset('fairy_pushup_up'),
     fairyAsset('fairy_pushup_down'),
   ],
-  // 👇 Берпи — временно картинка скалолаза, пока нет своей феи
   'burpees_30': [fairyAsset('fairy_climbers')],
 };
 
@@ -213,19 +228,58 @@ const Map<String, String> kCircuitExerciseToTaskId = {
   'Отжимания': 'pushups_50',
   'Скручивания': 'crunches_100',
   'Планка': 'plank_180',
-  'Берпи': 'mountain_climbers_80',
+  'Скалолаз': 'mountain_climbers_80',
 };
 
 // ═══════════════════════════════════════════════════════════════
 // 3. ПОИСК КАРТИНОК ДЛЯ ЭКРАНА ДЕТАЛЕЙ
+// Только точное совпадение.
 // ═══════════════════════════════════════════════════════════════
 List<String> getFairyImagesByExerciseName(String exerciseName) {
-  // Ищем ТОЛЬКО точное совпадение.
   if (kExactExerciseImages.containsKey(exerciseName)) {
     return kExactExerciseImages[exerciseName]!;
   }
-
   return [];
+}
+
+// Удобный хелпер: первая картинка для миниатюры (или null)
+String? getExerciseThumbAsset(String exerciseName) {
+  final list = getFairyImagesByExerciseName(exerciseName);
+  return list.isNotEmpty ? list.first : null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 3.1 МИНИАТЮРА ДЛЯ КАРТОЧЕК УПРАЖНЕНИЙ В СПИСКЕ
+// Статичная (без анимации) — чтобы не плодить таймеры
+// в длинных списках. Использует первый кадр.
+// ═══════════════════════════════════════════════════════════════
+class ExerciseThumb extends StatelessWidget {
+  final String exerciseName;
+  final double size;
+  final Widget? fallback;
+  final double radius;
+
+  const ExerciseThumb({
+    super.key,
+    required this.exerciseName,
+    this.size = 44,
+    this.fallback,
+    this.radius = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = getExerciseThumbAsset(exerciseName);
+
+    if (asset == null) {
+      return fallback ?? Icon(Icons.fitness_center_rounded, size: size * 0.55);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: GlowingFairy(asset: asset, size: size),
+    );
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -272,7 +326,6 @@ class _FairyExerciseImageState extends State<FairyExerciseImage> {
   @override
   void didUpdateWidget(FairyExerciseImage old) {
     super.didUpdateWidget(old);
-    // если список картинок сменился — сбрасываем и перезапускаем
     if (old.assets.join() != widget.assets.join()) {
       _index = 0;
       if (_isAnimated) {
@@ -308,8 +361,6 @@ class _FairyExerciseImageState extends State<FairyExerciseImage> {
 
 // ═══════════════════════════════════════════════════════════════
 // 5. ВИДЖЕТ ДЛЯ ЧЕЛЛЕНДЖЕЙ (С АНИМАЦИЕЙ)
-// Больше без хардкода: картинки и анимация берутся из
-// kExerciseImages по taskId — как в каталоге упражнений.
 // ═══════════════════════════════════════════════════════════════
 class ExerciseImage extends StatefulWidget {
   final String taskId;
@@ -347,7 +398,6 @@ class _ExerciseImageState extends State<ExerciseImage> {
   @override
   void didUpdateWidget(ExerciseImage old) {
     super.didUpdateWidget(old);
-    // если taskId сменился — сбрасываем фазу и перезапускаем таймер
     if (old.taskId != widget.taskId) {
       _index = 0;
       _syncTimer();

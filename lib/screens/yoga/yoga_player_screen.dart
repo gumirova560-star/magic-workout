@@ -35,7 +35,6 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
   bool _finished = false;
   bool _saved = false;
 
-  // ═══ Для сохранения ═══
   int? _workoutDayId;
   DateTime? _startedAt;
 
@@ -72,10 +71,6 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════
-  //  СОХРАНЕНИЕ В WORKOUT DAY
-  // ═══════════════════════════════════════════════════════════
-
   Future<int?> _getActiveProfileId() async {
     if (widget.profileId != null) return widget.profileId;
     final profiles = await DatabaseHelper.instance.getProfiles();
@@ -109,10 +104,8 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
 
       _workoutDayId = await DatabaseHelper.instance.createWorkoutDay(day);
 
-      // ═══ ЭНЕРГИЯ ЗА ЙОГУ: +15⚡ один раз в календарный день ═══
       await EnergyService.grantYogaBonus(profileId);
 
-      // ═══ Реакция феи + уведомляем слушателей ═══
       await FairyReactionService().setActiveProfile(
         profileId,
         null,
@@ -126,10 +119,6 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
       debugPrint('❌ Ошибка сохранения йоги: $e');
     }
   }
-
-  // ═══════════════════════════════════════════════════════════
-  //  ТАЙМЕР
-  // ═══════════════════════════════════════════════════════════
 
   void _startTimer() {
     _timer?.cancel();
@@ -194,19 +183,23 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  // 👇 Картинка асаны внутри круга таймера (увеличенная)
+  // 👇 Картинка асаны внутри круга таймера (опущена ниже)
   Widget _buildPoseImage(Stretch? stretch, Color color) {
     if (stretch != null) {
       final paths = getFairyImagesByExerciseName(stretch.name);
       if (paths.isNotEmpty) {
-        return SizedBox(
-          height: 120, // 👈 было 88 — увеличили размер картинки
-          child: Transform.scale(
-            scale: 1.15, // 👈 дополнительно приближаем фею
-            child: FairyExerciseImage(
-              assets: paths,
-              height: 120,
-              interval: const Duration(milliseconds: 1500),
+        return Transform.translate(
+          offset: const Offset(0, 28), // 👈 было 14 — опустили ещё ниже
+          child: SizedBox(
+            height: 110,
+            child: Transform.scale(
+              scale: 2.0,
+              alignment: Alignment.bottomCenter,
+              child: FairyExerciseImage(
+                assets: paths,
+                height: 110,
+                interval: const Duration(milliseconds: 1500),
+              ),
             ),
           ),
         );
@@ -214,14 +207,10 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     }
     return Icon(
       Icons.self_improvement_rounded,
-      size: 48, // 👈 запасная иконка тоже крупнее
+      size: 64,
       color: color.withValues(alpha: 0.6),
     );
   }
-
-  // ═══════════════════════════════════════════════════════════
-  //  BUILD
-  // ═══════════════════════════════════════════════════════════
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +230,6 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
             ? _buildFinished(context)
             : LayoutBuilder(
           builder: (context, constraints) {
-            // 👇 Защита от overflow на невысоких экранах / в вебе
             return SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: ConstrainedBox(
@@ -294,9 +282,8 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
 
           const Spacer(),
 
-          // ═══ Круговой таймер (увеличен, чтобы вместить большую картинку) ═══
           SizedBox(
-            width: 230, // 👈 было 210
+            width: 230,
             height: 230,
             child: Stack(
               alignment: Alignment.center,
@@ -313,20 +300,23 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                     strokeCap: StrokeCap.round,
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildPoseImage(stretch, theme.colorScheme.primary),
-                    const SizedBox(height: 2),
-                    Text(
-                      _format(_remaining),
-                      style: const TextStyle(
-                        fontSize: 30, // 👈 было 34, чтобы всё влезало
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
+                Transform.translate(
+                  offset: const Offset(0, 8), // 👈 весь блок чуть ниже
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildPoseImage(stretch, theme.colorScheme.primary),
+                      const SizedBox(height: 2),
+                      Text(
+                        _format(_remaining),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../models/exercise.dart';
 import '../../../models/workout_day.dart';
+import '../../../data/exercise_images.dart';
 import '../widgets/set_row.dart';
 import '../../exercise/exercise_detail_screen.dart';
 
@@ -22,7 +23,7 @@ final List<String> _deloadPhrases = [
   'Разгрузка — часть тренировок, а не пропуск. С верой в тебя, твоя Фея 🧚‍♀️',
   'Меньше повторов — глубже восстановление. Твоя Фея 🧚‍♀️',
   'Береги себя в эту неделю — впереди новый цикл. Твоя Фея 🧚‍♀️',
- ];
+];
 
 class ExerciseCard extends StatelessWidget {
   final WorkoutExercise item;
@@ -118,31 +119,61 @@ class ExerciseCard extends StatelessWidget {
     return _isolationPhrases;
   }
 
+  // 👇 Иконка-квадрат: фея/градиент + быстрая замена (как было)
   Widget _buildIcon(BuildContext context) {
     final theme = Theme.of(context);
     final bool tappable = !isViewMode && onQuickReplace != null;
+    final hasFairy = getFairyImagesByExerciseName(ex.name).isNotEmpty;
+    final accent = isCardio(ex)
+        ? const Color(0xFFE17055)
+        : const Color(0xFF6C5CE7);
 
-    final iconBox = Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isCardio(ex)
-              ? const [Color(0xFFE17055), Color(0xFFFAB1A0)]
-              : const [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
+    final Widget box;
+    if (hasFairy) {
+      box = Container(
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accent.withValues(alpha: 0.2)),
         ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(
-        isCardio(ex)
-            ? Icons.directions_run_rounded
-            : Icons.fitness_center,
-        color: Colors.white,
-        size: 22,
-      ),
-    );
+        child: ExerciseThumb(
+          exerciseName: ex.name,
+          size: 44,
+          fallback: Icon(
+            isCardio(ex)
+                ? Icons.directions_run_rounded
+                : Icons.fitness_center,
+            color: accent,
+            size: 22,
+          ),
+        ),
+      );
+    } else {
+      box = Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isCardio(ex)
+                ? const [Color(0xFFE17055), Color(0xFFFAB1A0)]
+                : const [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          isCardio(ex)
+              ? Icons.directions_run_rounded
+              : Icons.fitness_center,
+          color: Colors.white,
+          size: 22,
+        ),
+      );
+    }
 
-    if (!tappable) return iconBox;
+    if (!tappable) return box;
 
     return InkWell(
       onTap: onQuickReplace,
@@ -150,7 +181,7 @@ class ExerciseCard extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          iconBox,
+          box,
           Positioned(
             right: -3,
             bottom: -3,
@@ -197,7 +228,6 @@ class ExerciseCard extends StatelessWidget {
     }
 
     final bool hasHistory = lastWeight != null || lastReps != null;
-
     final bool isFirstCircle = circleIndex == null || circleIndex == 0;
 
     final bool showFairyBanner = isHome
@@ -213,253 +243,251 @@ class ExerciseCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            InkWell(
-              onTap: isViewMode ? null : onOpenMenu,
-              borderRadius: BorderRadius.circular(12),
-              child: Row(
-                children: [
-                  if (index != null) ...[
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '$index',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
+            // ═══ Верхняя плашка ═══
+            // Клик по названию/тегам/баннеру → детали.
+            // Иконка с «заменить» — перехватывает свой клик.
+            // Кнопка ⋮ — перехватывает свой клик.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (index != null) ...[
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 10),
-                  ],
-                  _buildIcon(context),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ex.name,
-                                style: theme.textTheme.headlineMedium,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (showFairyBanner) ...[
-                                const SizedBox(height: 8),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: hasHistory && !isDeloadWeek
-                                        ? Colors.amber.withValues(alpha: 0.08)
-                                        : theme.colorScheme.primary
-                                        .withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: hasHistory && !isDeloadWeek
-                                          ? Colors.amber.withValues(alpha: 0.3)
-                                          : theme.colorScheme.primary
-                                          .withValues(alpha: 0.2),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Text(
-                                            hasHistory && !isDeloadWeek
-                                                ? '🏆'
-                                                : '✨',
-                                            style:
-                                            const TextStyle(fontSize: 14),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              hasHistory
-                                                  ? (isDeloadWeek
-                                                  ? 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
-                                                  '${lastWeight != null && lastReps != null ? " × " : ""}'
-                                                  '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""} — сегодня разгрузка, сделай легче'
-                                                  : 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
-                                                  '${lastWeight != null && lastReps != null ? " × " : ""}'
-                                                  '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""}')
-                                                  : 'Новое упражнение',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: hasHistory &&
-                                                    !isDeloadWeek
-                                                    ? Colors.amber[800]
-                                                    : theme
-                                                    .colorScheme.primary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      if (hasHistory) ...[
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          isDeloadWeek
-                                              ? _deloadPhrases[(ex.name.hashCode
-                                              .abs() +
-                                              DateTime.now().day) %
-                                              _deloadPhrases.length]
-                                              : phrases[(ex.name.hashCode
-                                              .abs() +
-                                              DateTime.now().day) %
-                                              phrases.length],
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: theme.colorScheme.primary,
-                                            height: 1.3,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (!isCardio) ...[
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    if (isHome && patternOf != null) ...[
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF6C5CE7)
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                          BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          _patternLabel(patternOf!(ex)),
-                                          style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF6C5CE7),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          ex.muscleGroups
-                                              .map((g) => groupLabel(g))
-                                              .join(' + ')
-                                              .toUpperCase(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w700,
-                                            color: theme.colorScheme.onSurface
-                                                .withValues(alpha: 0.5),
-                                          ),
-                                        ),
-                                      ),
-                                    ]
-                                    else if (isThisBase)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF6C5CE7)
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                          BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          'БАЗА - ${groupLabel(baseZone ?? '').toUpperCase()}',
-                                          style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF6C5CE7),
-                                          ),
-                                        ),
-                                      )
-                                    else ...[
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF00B894)
-                                                .withValues(alpha: 0.1),
-                                            borderRadius:
-                                            BorderRadius.circular(4),
-                                          ),
-                                          child: const Text(
-                                            'ИЗОЛЯЦИЯ',
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF00B894),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            ex.muscleGroups
-                                                .map((g) => groupLabel(g))
-                                                .join(' + ')
-                                                .toUpperCase(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.w700,
-                                              color: theme.colorScheme.onSurface
-                                                  .withValues(alpha: 0.5),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.info_outline_rounded,
-                              color: theme.colorScheme.primary, size: 22),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      ExerciseDetailScreen(exercise: ex)),
-                            );
-                          },
-                          tooltip: 'Детали упражнения',
-                        ),
-                      ],
+                    child: Text(
+                      '$index',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
                   ),
-                  if (!isViewMode)
-                    Icon(Icons.more_vert_rounded,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.4)),
+                  const SizedBox(width: 10),
                 ],
-              ),
+                _buildIcon(context),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    borderRadius: BorderRadius.circular(12),
+                    hoverColor: theme.colorScheme.primary.withValues(alpha: 0.05),
+                    splashColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ExerciseDetailScreen(exercise: ex),
+                        ),
+                      );
+                    },
+                    onLongPress: isViewMode ? null : onOpenMenu,
+                    onSecondaryTap: isViewMode ? null : onOpenMenu,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ex.name,
+                            style: theme.textTheme.headlineMedium,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (showFairyBanner) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: hasHistory && !isDeloadWeek
+                                    ? Colors.amber.withValues(alpha: 0.08)
+                                    : theme.colorScheme.primary
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: hasHistory && !isDeloadWeek
+                                      ? Colors.amber.withValues(alpha: 0.3)
+                                      : theme.colorScheme.primary
+                                      .withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        hasHistory && !isDeloadWeek
+                                            ? '🏆'
+                                            : '✨',
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          hasHistory
+                                              ? (isDeloadWeek
+                                              ? 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
+                                              '${lastWeight != null && lastReps != null ? " × " : ""}'
+                                              '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""} — сегодня разгрузка, сделай легче'
+                                              : 'Прошлый раз: ${lastWeight != null ? "${lastWeight!.toStringAsFixed(lastWeight! % 1 == 0 ? 0 : 1)} кг" : ""}'
+                                              '${lastWeight != null && lastReps != null ? " × " : ""}'
+                                              '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""}')
+                                              : 'Новое упражнение',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: hasHistory && !isDeloadWeek
+                                                ? Colors.amber[800]
+                                                : theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (hasHistory) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      isDeloadWeek
+                                          ? _deloadPhrases[(ex.name.hashCode.abs() +
+                                          DateTime.now().day) %
+                                          _deloadPhrases.length]
+                                          : phrases[(ex.name.hashCode.abs() +
+                                          DateTime.now().day) %
+                                          phrases.length],
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.colorScheme.primary,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (!isCardio) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                if (isHome && patternOf != null) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF6C5CE7)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      _patternLabel(patternOf!(ex)),
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF6C5CE7),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      ex.muscleGroups
+                                          .map((g) => groupLabel(g))
+                                          .join(' + ')
+                                          .toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                  ),
+                                ] else if (isThisBase)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF6C5CE7)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'БАЗА - ${groupLabel(baseZone ?? '').toUpperCase()}',
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF6C5CE7),
+                                      ),
+                                    ),
+                                  )
+                                else ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF00B894)
+                                            .withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        'ИЗОЛЯЦИЯ',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF00B894),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        ex.muscleGroups
+                                            .map((g) => groupLabel(g))
+                                            .join(' + ')
+                                            .toUpperCase(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.onSurface
+                                              .withValues(alpha: 0.5),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // 👇 Кнопка меню ⋮ (возвращена)
+                if (!isViewMode)
+                  IconButton(
+                    tooltip: 'Меню упражнения',
+                    icon: Icon(
+                      Icons.more_vert_rounded,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    ),
+                    onPressed: onOpenMenu,
+                  ),
+              ],
             ),
+
             if (ex.description.isNotEmpty && circleIndex == null) ...[
               const SizedBox(height: 10),
               Text(

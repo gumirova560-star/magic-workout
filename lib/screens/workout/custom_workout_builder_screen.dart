@@ -9,8 +9,8 @@ import '../../services/database_helper.dart';
 import '../../services/workout_generator.dart';
 import '../../services/energy_service.dart';
 import '../../data/base_exercises.dart';
-import '../../data/fairy_mood.dart';                       // 👈 ДОБАВЛЕНО
-import '../../services/fairy_reaction_service.dart';     // 👈 ДОБАВЛЕНО
+import '../../data/fairy_mood.dart';
+import '../../services/fairy_reaction_service.dart';
 
 import 'widgets/exercise_card.dart';
 import 'widgets/set_row.dart';
@@ -75,7 +75,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     }
   }
 
-  // 👇 Проверка: есть ли в списке упражнение, противопоказанное по ограничениям
   bool get _hasBlockedSelected => _selectedExercises.any(
         (e) => exerciseBlockedByLimitations(e, widget.profile.limitations),
   );
@@ -509,7 +508,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
   Future<void> _finishWorkout() async {
     if (_selectedExercises.isEmpty) return;
 
-    // 👇 страховка: не даём завершить, если среди упражнений есть противопоказанные
     if (_hasBlockedSelected) {
       _showBlockedWarning();
       return;
@@ -577,9 +575,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
     );
 
     if (newDay != null && mounted) {
-      // 👇 уведомляем слушателей: тренировка завершена.
-      // WorkoutScreen подписан на это событие и обновит список плана
-      // и «Прогресс за неделю» без ручного refresh.
       FairyReactionService().trigger(
         'workout_completed',
         mood: FairyMood.party,
@@ -644,10 +639,14 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         String search = '';
+        bool hideBlocked = false;
         return StatefulBuilder(
           builder: (context, setModalState) {
             final filtered = _allExercises
                 .where((e) => e.name.toLowerCase().contains(search.toLowerCase()))
+                .where((e) =>
+            !hideBlocked ||
+                !exerciseBlockedByLimitations(e, widget.profile.limitations))
                 .toList();
 
             return DraggableScrollableSheet(
@@ -671,6 +670,13 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                         onChanged: (v) => setModalState(() => search = v),
                       ),
                     ),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      title: const Text('Скрыть неподходящие',
+                          style: TextStyle(fontSize: 14)),
+                      value: hideBlocked,
+                      onChanged: (v) => setModalState(() => hideBlocked = v),
+                    ),
                     Expanded(
                       child: ListView.builder(
                         controller: scrollController,
@@ -678,11 +684,12 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                         itemBuilder: (_, i) {
                           final ex = filtered[i];
                           final isAdded = _selectedExercises.any((e) => e.id == ex.id);
-                          // 👇 проверка ограничений профиля
                           final isBlocked = exerciseBlockedByLimitations(
                             ex,
                             widget.profile.limitations,
                           );
+                          final isBase = isBaseExercise(ex);
+                          final zoneLabel = getZoneLabel(getExerciseZone(ex));
 
                           return ListTile(
                             title: Text(
@@ -697,9 +704,54 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  ex.muscleGroups.join(', '),
-                                  style: const TextStyle(fontSize: 12),
+                                Row(
+                                  children: [
+                                    if (isBase)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF6C5CE7)
+                                              .withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          'БАЗА · ${zoneLabel.toUpperCase()}',
+                                          style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF6C5CE7),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF00B894)
+                                              .withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Text(
+                                          'ИЗОЛЯЦИЯ',
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF00B894),
+                                          ),
+                                        ),
+                                      ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        ex.muscleGroups.join(', '),
+                                        style: const TextStyle(fontSize: 12),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 if (isBlocked) ...[
                                   const SizedBox(height: 2),
@@ -830,7 +882,6 @@ class _CustomWorkoutBuilderScreenState extends State<CustomWorkoutBuilderScreen>
           isCollapsed: isCollapsed,
           onToggle: () => _toggleCircle(b, circleNum),
           onMarkCompleted: () {
-            // 👇 отмечаем все подходы круга и сразу сворачиваем его
             _markCircleCompleted(indices, circle);
             final key = _circleKey(b, circleNum);
             if (!_collapsedCircles.contains(key)) {

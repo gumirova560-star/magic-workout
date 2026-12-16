@@ -61,14 +61,18 @@ return false;
 }
 
 static bool _isExcludedForGym(String exerciseName) {
-final lower = exerciseName.toLowerCase();
-const excludedWords = [
-'полотенц', 'мячик', 'пальц', 'внешней стороне стопы', 'вакуум',
-'танц', 'бой с тенью',
-'джеки', 'джампинг джек',
-'махи руками', 'ytw-разведения', 'наклоне с утяжел',
-];
-return excludedWords.any((w) => lower.contains(w));
+  final lower = exerciseName.toLowerCase();
+  const excludedWords = [
+    'полотенц', 'мячик', 'пальц', 'внешней стороне стопы', 'вакуум',
+    'танц', 'бой с тенью',
+    'джеки', 'джампинг джек',
+    'махи руками', 'ytw-разведения', 'наклоне с утяжел',
+    // 👇 новые исключения для зала
+    'балансировк',                 // Балансировка на одной ноге
+    'велосипед',                   // Велосипед (пресс)
+    'высоким подниманием колен',   // Бег на месте с высоким подниманием колен
+  ];
+  return excludedWords.any((w) => lower.contains(w));
 }
 
 static bool isJumpRopeName(String name) {

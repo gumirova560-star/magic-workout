@@ -25,7 +25,7 @@ const List<CircuitExercise> kCircuitExercises = [
   CircuitExercise(name: 'Отжимания', emoji: '💪', durationSeconds: 30),
   CircuitExercise(name: 'Скручивания', emoji: '🎯', durationSeconds: 30),
   CircuitExercise(name: 'Планка', emoji: '🧘', durationSeconds: 30),
-  CircuitExercise(name: 'Берпи', emoji: '🔥', durationSeconds: 30),
+  CircuitExercise(name: 'Скалолаз', emoji: '🧗‍♀️', durationSeconds: 30),
 ];
 
 class CircuitChallengeScreen extends StatefulWidget {
@@ -200,10 +200,14 @@ class _CircuitChallengeScreenState extends State<CircuitChallengeScreen> {
       child: Row(
         children: [
           Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(color: borderColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: borderColor.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
             alignment: Alignment.center,
-            child: Text(ex.emoji, style: const TextStyle(fontSize: 24)),
+            child: _buildExerciseThumb(ex),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -218,6 +222,22 @@ class _CircuitChallengeScreenState extends State<CircuitChallengeScreen> {
           ),
           if (trailingIcon != null) Icon(trailingIcon, color: textColor, size: 24),
         ],
+      ),
+    );
+  }
+
+  // 👇 Миниатюра упражнения: фея, если есть маппинг, иначе эмодзи
+  Widget _buildExerciseThumb(CircuitExercise ex) {
+    final taskId = kCircuitExerciseToTaskId[ex.name];
+    if (taskId == null) {
+      return Text(ex.emoji, style: const TextStyle(fontSize: 22));
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: ExerciseImage(
+        taskId: taskId,
+        height: 46,
       ),
     );
   }
@@ -297,18 +317,17 @@ class _ExerciseTimerDialogState extends State<_ExerciseTimerDialog> {
     super.dispose();
   }
 
-  // Фея, если картинка для упражнения есть; иначе — эмодзи как раньше.
-  // 👇 Правка: карта теперь хранит СПИСКИ картинок, поэтому используем
-  // FairyExerciseImage — 1 картинка показывается статично, 2+ дают анимацию.
+  // 👇 Исправлено: ExerciseImage вместо ручного доступа к kExerciseImages
   Widget _buildVisual() {
     final taskId = kCircuitExerciseToTaskId[widget.exercise.name];
-    final assets = taskId != null ? kExerciseImages[taskId] : null;
-
-    if (assets == null || assets.isEmpty) {
+    if (taskId == null) {
       return Text(widget.exercise.emoji, style: const TextStyle(fontSize: 56));
     }
 
-    return FairyExerciseImage(assets: assets, height: 120);
+    return ExerciseImage(
+      taskId: taskId,
+      height: 120,
+    );
   }
 
   @override
@@ -323,7 +342,7 @@ class _ExerciseTimerDialogState extends State<_ExerciseTimerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildVisual(), // 👈 фея вместо эмодзи (или эмодзи, если картинки нет)
+            _buildVisual(),
             const SizedBox(height: 8),
             Text(widget.exercise.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
             const SizedBox(height: 24),

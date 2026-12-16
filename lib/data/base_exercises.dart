@@ -116,6 +116,7 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Маятник': ExerciseMeta('abs', ExerciseType.isolation),
   'Обратная планка': ExerciseMeta('abs', ExerciseType.isolation),
   'Ролик для пресса (Ab Wheel)': ExerciseMeta('abs', ExerciseType.base),
+  'Скручивание на фитболе': ExerciseMeta('abs', ExerciseType.isolation),
 
   // ═══ РУКИ ═══
   'Подъём гантелей на бицепс': ExerciseMeta('arms', ExerciseType.base),
@@ -266,7 +267,7 @@ String getExerciseFamily(String name) {
   if (lower.contains('тяга резинки сверху')) return 'back_row_vertical';
   if (lower.contains('тяга резинки в наклоне')) return 'band_row_bent_over';
   if (lower.contains('маятник')) return 'pendulum';
-
+  if (lower.contains('скручивание на фитболе')) return 'crunch_standard';
   if (lower.contains('ягодичный мост') || lower.contains('хип-траст') || lower.contains('hip thrust') || lower.contains('фрог-памп')) return 'glute_bridge';
   if (lower.contains('отведение ноги назад') || lower.contains('тяга ноги назад') || lower.contains('махи ногой назад')) return 'hip_abduction';
   if (lower.contains('отведение ноги в сторону') || lower.contains('отведение ноги в кроссовере') || lower.contains('разведение ног') || lower.contains('разгибание бедра') || lower.contains('махи ногой в сторону') || lower.contains('отведение ноги лежа') || lower.contains('ходьба с резинкой')) return 'hip_abduction';
@@ -495,6 +496,7 @@ const Map<String, List<String>> kContraindications = {
     'Скручивания с резинкой',
     'Обратные скручивания с мячом',
     'Маятник',
+    'Скручивание на фитболе',   // 👈 добавить
     'Вакуум живота',
     'Ролик для пресса (Ab Wheel)',
 

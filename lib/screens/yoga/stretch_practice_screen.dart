@@ -4,8 +4,6 @@ import '../../models/stretch.dart';
 import '../../data/exercise_images.dart'; // ✅ стало
 
 /// Экран практики растяжек и йоги — БЕЗ сохранения в историю.
-///
-/// Работает и для одной позы/растяжки, и для серии.
 class StretchPracticeScreen extends StatefulWidget {
   final List<Stretch> stretches;
 
@@ -49,7 +47,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
       widget.stretches.isNotEmpty &&
           widget.stretches.every((s) => s.category == 'classic');
 
-  /// 👇 Динамический заголовок: Йога / Растяжка / Серия
   String get _screenTitle {
     if (widget.stretches.isEmpty) return 'Практика';
 
@@ -139,7 +136,7 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  /// 👇 Картинка упражнения внутри таймера (или иконка, если картинки нет)
+  /// 👇 Картинка упражнения внутри таймера (опущена ниже под йога-ассеты)
   Widget _buildExerciseImage(Stretch stretch, Color accentColor) {
     final paths = getFairyImagesByExerciseName(stretch.name);
 
@@ -148,16 +145,25 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
         stretch.category == 'yoga'
             ? Icons.self_improvement_rounded
             : Icons.accessibility_new_rounded,
-        size: 36,
+        size: 64,
         color: accentColor.withValues(alpha: 0.6),
       );
     }
 
-    // Если 2 картинки — FairyExerciseImage сам их чередует (анимация)
-    return FairyExerciseImage(
-      assets: paths,
-      height: 78,
-      interval: const Duration(milliseconds: 1200),
+    return Transform.translate(
+      offset: const Offset(0, 28), // 👈 было 14 — опустили ещё ниже
+      child: SizedBox(
+        height: 90,
+        child: Transform.scale(
+          scale: 2.0,
+          alignment: Alignment.bottomCenter,
+          child: FairyExerciseImage(
+            assets: paths,
+            height: 90,
+            interval: const Duration(milliseconds: 1200),
+          ),
+        ),
+      ),
     );
   }
 
@@ -214,7 +220,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       child: Column(
         children: [
-          // ═══ Прогресс серии ═══
           if (widget.stretches.length > 1) ...[
             Row(
               children: [
@@ -242,7 +247,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
 
           const Spacer(),
 
-          // ═══ Круговой таймер ═══
           SizedBox(
             width: 200,
             height: 200,
@@ -260,33 +264,35 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
                     strokeCap: StrokeCap.round,
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 👇 Картинка упражнения вместо иконки
-                    _buildExerciseImage(stretch, circleColor),
-                    const SizedBox(height: 4),
-                    Text(
-                      _format(_remaining),
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onSurface,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    if (_paused)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          '⏸ Пауза',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFFFDCB6E),
-                            fontWeight: FontWeight.w700,
-                          ),
+                Transform.translate(
+                  offset: const Offset(0, 6), // 👈 весь блок чуть ниже
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildExerciseImage(stretch, circleColor),
+                      const SizedBox(height: 2),
+                      Text(
+                        _format(_remaining),
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                          letterSpacing: 2,
                         ),
                       ),
-                  ],
+                      if (_paused)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            '⏸ Пауза',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: const Color(0xFFFDCB6E),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -294,7 +300,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
 
           const SizedBox(height: 24),
 
-          // ═══ Название позы ═══
           Text(
             stretch.name,
             style: theme.textTheme.displaySmall,
@@ -329,7 +334,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
 
           const Spacer(),
 
-          // ═══ Кнопки управления ═══
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -341,7 +345,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
                     : theme.colorScheme.onSurface.withValues(alpha: 0.2),
               ),
 
-              // ═══ Play/Pause ═══
               GestureDetector(
                 onTap: _playing ? _pauseTimer : _resumeTimer,
                 child: Container(
@@ -381,7 +384,6 @@ class _StretchPracticeScreenState extends State<StretchPracticeScreen> {
 
           const SizedBox(height: 8),
 
-          // ═══ Завершить ═══
           TextButton.icon(
             onPressed: _finishEarly,
             icon: const Icon(Icons.stop_rounded),

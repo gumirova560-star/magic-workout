@@ -29,7 +29,6 @@ const Map<String, ExerciseMeta> kAbsoluteExerciseDictionary = {
   'Ягодичный мост с резинкой (лёжа)': ExerciseMeta('glutes', ExerciseType.isolation),
   'Ходьба с резинкой (Monster Walk)': ExerciseMeta('glutes', ExerciseType.isolation),
   'Разгибание бедра в тренажёре': ExerciseMeta('glutes', ExerciseType.isolation),
-  'Тяга ноги назад с нижнего блока': ExerciseMeta('glutes', ExerciseType.isolation),
   'Фрог-памп': ExerciseMeta('glutes', ExerciseType.isolation),
   'Отведение ноги в сторону с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),
   'Махи ногой назад с утяжелителями': ExerciseMeta('glutes', ExerciseType.isolation),

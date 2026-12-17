@@ -165,18 +165,7 @@ List<Exercise> getExercisesPart1() {
       tips: '• 12-15 повторений\n• Медленно',
       imagePath: 'assets/exercises/hip_extension_machine.jpg',
     ),
-    Exercise(
-      name: 'Тяга ноги назад с нижнего блока',
-      muscleGroups: ['glutes'],
-      equipment: ['cable'],
-      difficulty: 'intermediate',
-      description: 'Изоляция ягодиц с нижнего блока.',
-      technique: '1. Манжета на ноге\n2. Отведите ногу назад\n3. Сожмите ягодицу\n4. Вернитесь',
-      mistakes: '❌ Инерция\n❌ Прогиб',
-      tips: '• 12-15 повторений\n• Контролируйте движение',
-      imagePath: 'assets/exercises/cable_kickback_low.jpg',
-    ),
-    Exercise(
+       Exercise(
       name: 'Реверанс-выпад',
       muscleGroups: ['glutes', 'quads'],
       equipment: ['dumbbells'],

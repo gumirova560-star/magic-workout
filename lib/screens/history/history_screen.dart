@@ -20,6 +20,7 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   UserProfile? _activeProfile;
   List<WorkoutDay> _allHistory = [];
+  List<WorkoutDay> _customWorkouts = []; // 👈 свои тренировки живут отдельно
 
   Map<String, Map<int, List<WorkoutDay>>> _groupedHistory = {};
 
@@ -46,7 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     var profiles = await DatabaseHelper.instance.getProfiles();
     if (profiles.isEmpty) {
       if (!mounted) return;
-      setState(() { _activeProfile = null; _allHistory = []; _loading = false; });
+      setState(() { _activeProfile = null; _allHistory = []; _customWorkouts = []; _loading = false; });
       return;
     }
 
@@ -67,6 +68,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   int _extractNum(String s) => int.tryParse(s.replaceAll(RegExp(r'\D'), '')) ?? 0;
 
+  /// Свои (внеплановые) тренировки: не привязаны к неделе плана.
+  /// Если кастомные у тебя хранятся иначе (например, type != 'custom'),
+  /// поправь только эту проверку — остальной код трогать не нужно.
+  bool _isCustomWorkout(WorkoutDay d) {
+    return (d.weekNumber == null || d.weekNumber == 0) || d.type == 'custom';
+  }
+
+  String _pluralWorkouts(int n) {
+    if (n % 10 == 1 && n % 100 != 11) return 'тренировка';
+    if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 'тренировки';
+    return 'тренировок';
+  }
+
   void _applyFilter(String filter) {
     setState(() {
       _filter = filter;
@@ -79,9 +93,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
         filtered = _allHistory.where((w) => w.status == 'in_progress').toList();
       }
 
+      // 👇 1) Свои тренировки — в отдельный список, свежие сверху
+      final custom = filtered.where(_isCustomWorkout).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+      // 👇 2) Плановые группируем как раньше, но без кастомных
+      final plan = filtered.where((d) => !_isCustomWorkout(d)).toList();
+
       final Map<String, Map<int, List<WorkoutDay>>> grouped = {};
 
-      for (final day in filtered) {
+      for (final day in plan) {
         final cycle = day.cycleNumber ?? 1;
         final week = day.weekNumber ?? 1;
         final cycleKey = 'Цикл $cycle';
@@ -106,6 +127,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
 
       _groupedHistory = sortedGrouped;
+      _customWorkouts = custom;
     });
   }
 
@@ -113,6 +135,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_activeProfile == null) return _buildNoProfileState(context);
+
+    final hasCustom = _customWorkouts.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -140,13 +164,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _loadData,
-              child: _groupedHistory.isEmpty
+              child: (_groupedHistory.isEmpty && !hasCustom)
                   ? _buildEmptyState(context)
                   : ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: _groupedHistory.keys.length,
+                itemCount: _groupedHistory.keys.length + (hasCustom ? 1 : 0),
                 itemBuilder: (context, index) {
-                  final cycleKey = _groupedHistory.keys.elementAt(index);
+                  final customOffset = hasCustom ? 1 : 0;
+
+                  // 👇 Секция «Свои тренировки» — всегда первой
+                  if (index == 0 && customOffset == 1) {
+                    return _buildCustomGroup(context, _customWorkouts);
+                  }
+
+                  final cycleIndex = index - customOffset;
+                  final cycleKey = _groupedHistory.keys.elementAt(cycleIndex);
                   final weeks = _groupedHistory[cycleKey]!;
                   return _buildCycleGroup(context, cycleKey, weeks);
                 },
@@ -154,6 +186,50 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCustomGroup(BuildContext context, List<WorkoutDay> workouts) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 20),
+      clipBehavior: Clip.antiAlias,
+      elevation: 4,
+      shadowColor: const Color(0xFF00B894).withValues(alpha: 0.4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF00B894), Color(0xFF55E6C1)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            initiallyExpanded: false,
+            iconColor: Colors.white,
+            collapsedIconColor: Colors.white,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            childrenPadding: const EdgeInsets.only(bottom: 12),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+              child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 20),
+            ),
+            title: const Text(
+              'СВОИ ТРЕНИРОВКИ',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Colors.white, letterSpacing: 1.2),
+            ),
+            subtitle: Text(
+              '${workouts.length} ${_pluralWorkouts(workouts.length)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            children: workouts.map((d) => _buildHistoryCard(context, d)).toList(),
+          ),
+        ),
       ),
     );
   }
@@ -191,7 +267,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Colors.white, letterSpacing: 1.2),
             ),
             subtitle: Text(
-              '$totalDays тренировок',
+              '$totalDays ${_pluralWorkouts(totalDays)}',
               style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
             ),
             initiallyExpanded: false,
@@ -224,7 +300,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Colors.white)
                   ),
                   subtitle: Text(
-                      '${days.length} тренировок',
+                      '${days.length} ${_pluralWorkouts(days.length)}',
                       style: const TextStyle(color: Colors.white70, fontSize: 12)
                   ),
                   initiallyExpanded: false,

@@ -1952,7 +1952,7 @@ static String patternOf(Exercise e) => _patternOf(e);
       profileId: profile.id!,
       name: 'Моя тренировка',
       type: 'custom',
-      weekNumber: 1,
+      weekNumber: null,
       cycleNumber: maxCycle > 0 ? maxCycle : 1,
       status: finishImmediately ? 'completed' : 'planned', // 👈 МЕНЯЕМ СТАТУС
       completedAt: finishImmediately ? DateTime.now() : null, // 👈 СТАВИМ ДАТУ
@@ -2049,7 +2049,7 @@ static String patternOf(Exercise e) => _patternOf(e);
       profileId: profile.id!,
       name: 'Шаблон: ${template.name}',
       type: 'custom',
-      weekNumber: 1,
+      weekNumber: null,
       cycleNumber: maxCycle > 0 ? maxCycle : 1,
       status: 'planned',
       durationMinutes: template.estimatedMinutes,

@@ -68,7 +68,7 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_squats_dumbbell 3'),
     fairyAsset('fairy_squats_dumbbell 4'),
   ],
-  'Приседание со штангой': [fairyAsset('fairy_barbell_squat')],
+  'Приседания со штангой': [fairyAsset('fairy_barbell_squat')],
   'Приседания сумо': [fairyAsset('fairy_sumo_squat')],
   'Приседания с паузой': [fairyAsset('fairy_sumo_bodyweight')],
   'Приседания сумо с собственным весом': [

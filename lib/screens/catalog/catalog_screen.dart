@@ -71,7 +71,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Каталог упражнений'),
+        title: const Text('Каталог'),
         // 👇 НОВОЕ: общий ряд кнопок — энергия, Сад Феи, Шпаргалка
         actions: const [
           HeaderActionsRow(),
@@ -366,14 +366,30 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   String _equipmentLabel(String code) {
     const map = {
+      'ab_wheel': 'Колесо для пресса',
+      'ankle_weights': 'Утяжелители на ноги',
+      'ball': 'Мяч / фитбол',
       'barbell': 'Штанга',
-      'dumbbells': 'Гантели',
-      'bodyweight': 'Своё тело',
       'bench': 'Скамья',
-      'machine': 'Тренажёр',
+      'bike': 'Велотренажёр',
+      'bodyweight': 'Своё тело',
       'cable': 'Блок',
-      'resistance_band': 'Резинка',
+      'dip_bar': 'Брусья',
+      'dumbbells': 'Гантели',
+      'elliptical': 'Эллипс',
+      'fitball': 'Мяч / фитбол',
       'jump_rope': 'Скакалка',
+      'kettlebell': 'Гиря',
+      'machine': 'Тренажёр',
+      'pull_up_bar': 'Турник',
+      'resistance_band': 'Резинка',
+      'rower': 'Гребной тренажёр',
+      'stepper': 'Степпер',
+      'treadmill': 'Дорожка',
+      'yoga_mat': 'Коврик',
+      'gym': 'Зал',
+      'mixed': 'Смешанное',
+      'any': 'Любое',
     };
     return map[code] ?? code;
   }

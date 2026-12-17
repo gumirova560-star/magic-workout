@@ -925,19 +925,50 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   ),
                 ),
                 if (day.status == 'planned' && isUnlocked && _isWithinCurrentWeek(day.date)) ...[
-                  if (_activeProfile?.equipment == 'gym')
-                    IconButton(
-                      tooltip: 'Заменить на домашнюю',
-                      icon: Icon(Icons.home_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-                      onPressed: () => _showHomeEquipmentDialog(day),
-                    ),
-                  IconButton(
-                    tooltip: 'Перенести',
-                    icon: Icon(Icons.event_repeat_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-                    onPressed: () => _showRescheduleSheet(day),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_activeProfile?.equipment == 'gym')
+                        IconButton(
+                          tooltip: 'Заменить на домашнюю',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 20,
+                          icon: Icon(
+                            Icons.home_rounded,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                          onPressed: () => _showHomeEquipmentDialog(day),
+                        ),
+                      IconButton(
+                        tooltip: 'Перенести',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 20,
+                        icon: Icon(
+                          Icons.event_repeat_rounded,
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                        onPressed: () => _showRescheduleSheet(day),
+                      ),
+                    ],
                   ),
                 ] else ...[
-                  Icon(isCompleted ? Icons.check_circle_rounded : isUnlocked ? Icons.chevron_right_rounded : Icons.lock_rounded, color: isCompleted ? accentColor : isUnlocked ? theme.colorScheme.onSurface.withValues(alpha: 0.4) : Colors.grey),
+                  Icon(
+                    isCompleted
+                        ? Icons.check_circle_rounded
+                        : isUnlocked
+                        ? Icons.chevron_right_rounded
+                        : Icons.lock_rounded,
+                    color: isCompleted
+                        ? accentColor
+                        : isUnlocked
+                        ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
+                        : Colors.grey,
+                  ),
                 ],
               ],
             ),

@@ -79,6 +79,23 @@ bool get _isInProgressMode => _started && !_completed;
 bool get _isNewMode => !_started && !_completed;
 
 String get _title => _day?.name ?? 'Тренировка';
+String get _appBarTitle {
+  final raw = _day?.name ?? 'Тренировка';
+  final m = RegExp(r'^Неделя (\d+): День (\d+): (.+)$').firstMatch(raw);
+  if (m != null) return 'Неделя ${m.group(1)} · День ${m.group(2)}';
+  final m2 = RegExp(r'^Неделя (\d+): (.+)$').firstMatch(raw);
+  if (m2 != null) return 'Неделя ${m2.group(1)}';
+  return raw;
+}
+
+String get _appBarSubtitle {
+  final raw = _day?.name ?? '';
+  final m = RegExp(r'^Неделя \d+: День \d+: (.+)$').firstMatch(raw);
+  if (m != null) return m.group(1)!;
+  final m2 = RegExp(r'^Неделя \d+: (.+)$').firstMatch(raw);
+  if (m2 != null) return m2.group(1)!;
+  return '';
+}
 
 @override
 void initState() {
@@ -2114,22 +2131,65 @@ _showMessage('Заминка выполнена ✓');
 
 @override
 Widget build(BuildContext context) {
-return Scaffold(
-appBar: AppBar(
-title: Text(_title),
-actions: [
-IconButton(icon: const Icon(Icons.timer_rounded), tooltip: 'Время отдыха', onPressed: _started ? _showRestTimePicker : null),
-if (_started) IconButton(tooltip: _hasBlocks ? 'Убрать блоки' : 'Сформировать блоки', onPressed: _isViewMode || _day?.type == 'challenge' ? null : _toggleBlocks, icon: Icon(_hasBlocks ? Icons.grid_off_rounded : Icons.grid_view_rounded, color: _hasBlocks ? Theme.of(context).colorScheme.primary : null)),
-if (_isInProgressMode) TextButton.icon(onPressed: _finishWorkout, icon: const Icon(Icons.check_rounded), label: const Text('Завершить')),
-],
-),
-body: _loading
-? const Center(child: CircularProgressIndicator())
-: Column(children: [
-if (_isRestTimerRunning) _buildTopRestTimer(context),
-Expanded(child: _buildContent(context))
-]),
-);
+  final theme = Theme.of(context);
+
+  return Scaffold(
+    appBar: AppBar(
+      toolbarHeight: 64,
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _appBarTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          if (_appBarSubtitle.isNotEmpty)
+            Text(
+              _appBarSubtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.timer_rounded),
+          tooltip: 'Время отдыха',
+          onPressed: _started ? _showRestTimePicker : null,
+        ),
+        if (_started)
+          IconButton(
+            tooltip: _hasBlocks ? 'Убрать блоки' : 'Сформировать блоки',
+            onPressed: _isViewMode || _day?.type == 'challenge' ? null : _toggleBlocks,
+            icon: Icon(
+              _hasBlocks ? Icons.grid_off_rounded : Icons.grid_view_rounded,
+              color: _hasBlocks ? theme.colorScheme.primary : null,
+            ),
+          ),
+        if (_isInProgressMode)
+          TextButton.icon(
+            onPressed: _finishWorkout,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Завершить'),
+          ),
+      ],
+    ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : Column(children: [
+      if (_isRestTimerRunning) _buildTopRestTimer(context),
+      Expanded(child: _buildContent(context)),
+    ]),
+  );
 }
 
 Widget _buildTopRestTimer(BuildContext context) {

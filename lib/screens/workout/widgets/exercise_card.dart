@@ -5,7 +5,6 @@ import '../../../data/exercise_images.dart';
 import '../widgets/set_row.dart';
 import '../../exercise/exercise_detail_screen.dart';
 
-// ФРАЗЫ ДЛЯ СТАРЫХ УПРАЖНЕНИЙ (когда есть рекорд)
 final List<String> _isolationPhrases = [
   'Можешь больше? Делай, но не переусердствуй! С верой в тебя, твоя Фея 🧚‍♀️',
   'Почувствуй жжение в мышце! С верой в тебя, твоя Фея 🧚‍♀️',
@@ -15,8 +14,6 @@ final List<String> _isolationPhrases = [
   'Идеальная техника — залог результата. С верой в тебя, твоя Фея 🧚‍♀️',
 ];
 
-// НОВОЕ: фразы для разгрузочной недели — без «жжения» и рекордов,
-// тон спокойный: восстановление, а не выжимание
 final List<String> _deloadPhrases = [
   'Неделя лёгкая — тело восстанавливается и растёт. С верой в тебя, твоя Фея 🧚‍♀️',
   'Сегодня меньше — и это правильно. Сила рождается на отдыхе, твоя Фея 🧚‍♀️',
@@ -54,16 +51,9 @@ class ExerciseCard extends StatelessWidget {
   final int Function(Exercise) weightMode;
   final int? Function(String) parseReps;
 
-  // Паттерны для дома
   final bool isHome;
   final String Function(Exercise)? patternOf;
-
-  // Плашка «новое/старое» показывается раз на круг
   final bool isFirstInCircle;
-
-  // НОВОЕ: разгрузочная неделя (актуально только для зала —
-  // у дома 4-я неделя тестовая). На разгрузке плашка рекорда
-  // показывает прошлое без трофея и мягкие фразы феи
   final bool isDeloadWeek;
 
   const ExerciseCard({
@@ -111,7 +101,6 @@ class ExerciseCard extends StatelessWidget {
     return map[pattern] ?? pattern.toUpperCase();
   }
 
-  // Для безвесовых (wMode == 0) убираем фразы про вес
   List<String> _phrasesFor(int wMode) {
     if (wMode == 0) {
       return _isolationPhrases.where((p) => !p.contains('вес')).toList();
@@ -119,7 +108,6 @@ class ExerciseCard extends StatelessWidget {
     return _isolationPhrases;
   }
 
-  // 👇 Иконка-квадрат: фея/градиент + быстрая замена (как было)
   Widget _buildIcon(BuildContext context) {
     final theme = Theme.of(context);
     final bool tappable = !isViewMode && onQuickReplace != null;
@@ -210,6 +198,9 @@ class ExerciseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final isLight = theme.brightness == Brightness.light;
+
     final isCardio = this.isCardio(ex);
     final isTimedEx = isTimed(ex.name);
     final wMode = weightMode(ex);
@@ -238,46 +229,65 @@ class ExerciseCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      elevation: isLight ? 0.5 : null,
+      shadowColor: isLight ? primary.withValues(alpha: 0.25) : null,
+      color: isLight
+          ? Color.alphaBlend(
+        primary.withValues(alpha: 0.035),
+        theme.colorScheme.surface,
+      )
+          : null,
+      surfaceTintColor: isLight ? Colors.transparent : null,
+      shape: isLight
+          ? RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: primary.withValues(alpha: 0.16),
+          width: 1,
+        ),
+      )
+          : null,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ═══ Верхняя плашка ═══
-            // Клик по названию/тегам/баннеру → детали.
-            // Иконка с «заменить» — перехватывает свой клик.
-            // Кнопка ⋮ — перехватывает свой клик.
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (index != null) ...[
-                  Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$index',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (index != null) ...[
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '$index',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: primary,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                _buildIcon(context),
-                const SizedBox(width: 12),
+                      const SizedBox(height: 4),
+                    ],
+                    _buildIcon(context),
+                  ],
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
                     mouseCursor: SystemMouseCursors.click,
                     borderRadius: BorderRadius.circular(12),
-                    hoverColor: theme.colorScheme.primary.withValues(alpha: 0.05),
-                    splashColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    hoverColor: primary.withValues(alpha: 0.05),
+                    splashColor: primary.withValues(alpha: 0.1),
                     onTap: () {
                       Navigator.push(
                         context,
@@ -289,7 +299,7 @@ class ExerciseCard extends StatelessWidget {
                     onLongPress: isViewMode ? null : onOpenMenu,
                     onSecondaryTap: isViewMode ? null : onOpenMenu,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -300,22 +310,20 @@ class ExerciseCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (showFairyBanner) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
+                                  horizontal: 10, vertical: 7),
                               decoration: BoxDecoration(
                                 color: hasHistory && !isDeloadWeek
                                     ? Colors.amber.withValues(alpha: 0.08)
-                                    : theme.colorScheme.primary
-                                    .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(10),
+                                    : primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: hasHistory && !isDeloadWeek
                                       ? Colors.amber.withValues(alpha: 0.3)
-                                      : theme.colorScheme.primary
-                                      .withValues(alpha: 0.2),
+                                      : primary.withValues(alpha: 0.2),
                                 ),
                               ),
                               child: Column(
@@ -327,9 +335,9 @@ class ExerciseCard extends StatelessWidget {
                                         hasHistory && !isDeloadWeek
                                             ? '🏆'
                                             : '✨',
-                                        style: const TextStyle(fontSize: 14),
+                                        style: const TextStyle(fontSize: 13),
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 5),
                                       Expanded(
                                         child: Text(
                                           hasHistory
@@ -342,18 +350,18 @@ class ExerciseCard extends StatelessWidget {
                                               '${lastReps != null ? "$lastReps ${isTimedEx ? "сек" : "повт."}" : ""}')
                                               : 'Новое упражнение',
                                           style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 10.5,
                                             fontWeight: FontWeight.w800,
                                             color: hasHistory && !isDeloadWeek
                                                 ? Colors.amber[800]
-                                                : theme.colorScheme.primary,
+                                                : primary,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                   if (hasHistory) ...[
-                                    const SizedBox(height: 6),
+                                    const SizedBox(height: 4),
                                     Text(
                                       isDeloadWeek
                                           ? _deloadPhrases[(ex.name.hashCode.abs() +
@@ -363,10 +371,10 @@ class ExerciseCard extends StatelessWidget {
                                           DateTime.now().day) %
                                           phrases.length],
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: theme.colorScheme.primary,
-                                        height: 1.3,
+                                        color: primary,
+                                        height: 1.25,
                                       ),
                                     ),
                                   ],
@@ -375,7 +383,7 @@ class ExerciseCard extends StatelessWidget {
                             ),
                           ],
                           if (!isCardio) ...[
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             Row(
                               children: [
                                 if (isHome && patternOf != null) ...[
@@ -475,30 +483,37 @@ class ExerciseCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                // 👇 Кнопка меню ⋮ (возвращена)
                 if (!isViewMode)
                   IconButton(
                     tooltip: 'Меню упражнения',
+                    padding: const EdgeInsets.only(left: 2),
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    visualDensity: VisualDensity.compact,
+                    splashRadius: 18,
                     icon: Icon(
                       Icons.more_vert_rounded,
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                      size: 20,
                     ),
                     onPressed: onOpenMenu,
                   ),
               ],
             ),
-
+            // 👇 ОПИСАНИЕ: было maxLines: 2 + ellipsis
             if (ex.description.isNotEmpty && circleIndex == null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 ex.description,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  height: 1.35,
+                ),
+                softWrap: true,
+                maxLines: 6,
+                overflow: TextOverflow.visible,
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             if (setIndexesToShow.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),

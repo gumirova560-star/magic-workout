@@ -63,8 +63,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         );
       },
       child: Image.asset(
-        fairyAsset('fairy_happy'), // 👈 ИЗМЕНЕНО: путь собирается хелпером
-        fit: BoxFit.contain,
+        fairyAsset('fairy_happy'),
+        fit: BoxFit.cover,          // 👈 было contain — обрезаем прозрачные бока
+        alignment: Alignment.center,
         errorBuilder: (_, __, ___) => const Icon(
           Icons.auto_awesome,
           size: 100,
@@ -155,9 +156,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Фея ужимается на маленьких экранах: не больше трети высоты,
-        // но не меньше 120 (иначе исчезнет совсем на крошечных окнах).
-        final fairySize = (constraints.maxHeight / 3).clamp(120.0, 220.0);
+        // Фея ужимается на маленьких экранах: не больше ~40% высоты,
+        // но не меньше 140 (иначе исчезнет совсем на крошечных окнах).
+        // 👇 было /3 и clamp(120, 220) — стало крупнее
+        final fairySize = (constraints.maxHeight / 2.6).clamp(140.0, 260.0);
 
         return SingleChildScrollView(
           child: ConstrainedBox(

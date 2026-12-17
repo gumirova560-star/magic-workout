@@ -25,9 +25,13 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_bridge_6'),
   ],
   'Ягодичный мост со штангой': [fairyAsset('fairy_glute_bridge_barbell')],
-  'Румынская тяга на одной ноге с гантелью': [
-    fairyAsset('fairy_single_leg_rdl'),
+  'Ягодичный мост с резинкой (лёжа)': [
+    fairyAsset('fairy_glute_bridge_band 1'),
+    fairyAsset('fairy_glute_bridge_band 2'),
   ],
+  'Ягодичный мост на одной ноге': [fairyAsset('fairy_single_leg_bridge')],
+  'Румынская тяга на одной ноге с гантелью':
+  [fairyAsset('fairy_single_leg_rdl')],
 
   // ═══ НОГИ (ВЫПАДЫ И СТУЛЬЧИК) ═══
   'Выпады вперёд с гантелями': [fairyAsset('fairy_lunge_backward')],
@@ -64,7 +68,7 @@ final Map<String, List<String>> kExactExerciseImages = {
     fairyAsset('fairy_squats_dumbbell 3'),
     fairyAsset('fairy_squats_dumbbell 4'),
   ],
-  'Приседания со штангой': [fairyAsset('fairy_squats')],
+  'Приседание со штангой': [fairyAsset('fairy_barbell_squat')],
   'Приседания сумо': [fairyAsset('fairy_sumo_squat')],
   'Приседания с паузой': [fairyAsset('fairy_sumo_bodyweight')],
   'Приседания сумо с собственным весом': [
@@ -101,6 +105,7 @@ final Map<String, List<String>> kExactExerciseImages = {
   'Разгибание ног в тренажёре': [fairyAsset('fairy_leg_extension')],
   'Реверанс-выпад': [fairyAsset('fairy_curtsy_lunge')],
   'Разгибание бедра в тренажёре': [fairyAsset('fairy_hip_kickback')],
+  'Отведение ноги назад в блоке': [fairyAsset('fairy_cable_kickback')],
 
   // ═══ КАРДИО ═══
   'Бег на месте с высоким подниманием колен': [fairyAsset('fairy_high_knees')],

@@ -563,9 +563,9 @@ class _TrainerScreenState extends State<TrainerScreen> {
               final group = filteredGroups[gi];
               return _buildGroup(context, theme, group);
             }),
-          const SizedBox(height: 30),
+          const SizedBox(height: 12), // 👈 уменьшено с 30
           _buildFooter(context, theme),
-          const SizedBox(height: 30),
+          const SizedBox(height: 20), // 👈 уменьшено с 30
         ],
       ),
     );
@@ -576,29 +576,58 @@ class _TrainerScreenState extends State<TrainerScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [theme.colorScheme.primary, theme.colorScheme.primary.withValues(alpha: 0.7)],
+          colors: [
+            theme.colorScheme.primary,
+            theme.colorScheme.primary.withValues(alpha: 0.7),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
-          BoxShadow(color: theme.colorScheme.primary.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8)),
+          BoxShadow(
+            color: theme.colorScheme.primary.withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
         ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const FairyImage(mood: FairyMood.wink, size: 90),
-          const SizedBox(width: 16),
+          SizedBox(
+            width: 100,
+            height: 130,
+            child: Center(
+              child: Transform.scale(
+                scale: 1.45,
+                child: const FairyImage(mood: FairyMood.wink, size: 90),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Привет, $_name!', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                const Text(
+                Text(
+                  'Привет, $_name!',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
                   'Я собрала для тебя популярные вопросы по группам. Нажми на любой, чтобы узнать ответ.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.3),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontSize: 14.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -614,8 +643,15 @@ class _TrainerScreenState extends State<TrainerScreen> {
       onChanged: (v) => setState(() => _searchQuery = v),
       decoration: InputDecoration(
         hintText: 'Найти ответ...',
-        hintStyle: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
-        prefixIcon: Icon(Icons.search_rounded, color: theme.colorScheme.primary, size: 20),
+        hintStyle: TextStyle(
+          fontSize: 13,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+        ),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          color: theme.colorScheme.primary,
+          size: 20,
+        ),
         suffixIcon: _searchQuery.isNotEmpty
             ? IconButton(
           icon: const Icon(Icons.close_rounded, size: 18),
@@ -642,24 +678,39 @@ class _TrainerScreenState extends State<TrainerScreen> {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Icon(Icons.search_off_rounded, size: 40, color: theme.colorScheme.primary.withValues(alpha: 0.4)),
+          Icon(
+            Icons.search_off_rounded,
+            size: 40,
+            color: theme.colorScheme.primary.withValues(alpha: 0.4),
+          ),
           const SizedBox(height: 12),
           Text(
             'Ничего не нашлось',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             'Попробуй другой запрос или напиши мне вопрос внизу',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildGroup(BuildContext context, ThemeData theme, Map<String, dynamic> group) {
+  Widget _buildGroup(
+      BuildContext context,
+      ThemeData theme,
+      Map<String, dynamic> group,
+      ) {
     final color = group['color'] as Color;
     final items = group['items'] as List;
 
@@ -716,12 +767,13 @@ class _TrainerScreenState extends State<TrainerScreen> {
     );
   }
 
-  Widget _buildFaqTile(BuildContext context, {
-    required String question,
-    required String answer,
-    required bool isExpanded,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildFaqTile(
+      BuildContext context, {
+        required String question,
+        required String answer,
+        required bool isExpanded,
+        required VoidCallback onTap,
+      }) {
     final theme = Theme.of(context);
 
     return AnimatedContainer(
@@ -757,13 +809,19 @@ class _TrainerScreenState extends State<TrainerScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: isExpanded ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                          color: isExpanded
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface,
                         ),
                       ),
                     ),
                     Icon(
-                      isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                      color: isExpanded ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                      isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: isExpanded
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       size: 20,
                     ),
                   ],
@@ -787,39 +845,50 @@ class _TrainerScreenState extends State<TrainerScreen> {
     );
   }
 
+  // 👇 Нижняя фея — крупная, но без лишней пустоты вокруг
   Widget _buildFooter(BuildContext context, ThemeData theme) {
     return Center(
       child: Column(
         children: [
-          const FairyImage(mood: FairyMood.happy, size: 110),
-          const SizedBox(height: 10),
+          SizedBox(
+            height: 195, // 👈 было 230 — слот плотнее под фею
+            child: Center(
+              child: Transform.scale(
+                scale: 2.0,
+                child: const FairyImage(mood: FairyMood.happy, size: 150),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4), // 👈 было 10 — текст ближе к фее
           Text(
             'С заботой о тебе,\nтвоя Фея',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
               fontStyle: FontStyle.italic,
               color: theme.colorScheme.primary,
-              height: 1.3,
+              height: 1.35,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.1)),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              ),
             ),
             child: Text(
               'P.S. Если не $_found ответа — задай вопрос или оставь пожелание ниже. Я обязательно прочитаю! 🧚‍♀️',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                fontSize: 13,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
                 fontStyle: FontStyle.italic,
-                height: 1.3,
+                height: 1.35,
               ),
             ),
           ),
@@ -866,7 +935,11 @@ class _TrainerScreenState extends State<TrainerScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: accent.withValues(alpha: 0.2)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -890,23 +963,35 @@ class _TrainerScreenState extends State<TrainerScreen> {
                   minLines: 1,
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.4)),
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
                     ),
                     filled: true,
                     fillColor: accent.withValues(alpha: 0.05),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                   ),
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton(
-                onPressed: isSending ? null : () => _sendFeedback(text: controller.text, type: type),
+                onPressed: isSending
+                    ? null
+                    : () => _sendFeedback(text: controller.text, type: type),
                 icon: isSending
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
                     : const Icon(Icons.send_rounded, size: 20),
                 style: IconButton.styleFrom(
                   backgroundColor: accent,

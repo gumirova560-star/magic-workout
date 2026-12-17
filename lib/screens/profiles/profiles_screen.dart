@@ -410,6 +410,21 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     );
   }
 
+  // 👇 Универсальное склонение для русского языка: 1 день, 2 дня, 5 дней
+  String _plural(int n, String one, String few, String many) {
+    final absN = n.abs();
+    final mod10 = absN % 10;
+    final mod100 = absN % 100;
+    if (mod10 == 1 && mod100 != 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+      return few;
+    }
+    return many;
+  }
+
+  String _daysWord(int n) => _plural(n, 'день', 'дня', 'дней');
+  String _yearsWord(int n) => _plural(n, 'год', 'года', 'лет');
+
   Widget _buildProfileCard(BuildContext context, UserProfile profile) {
     final theme = Theme.of(context);
     return Card(
@@ -428,12 +443,19 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
             ),
             const SizedBox(height: 12),
             _infoRow(context, Icons.person_rounded, profile.genderLabel),
-            _infoRow(context, Icons.cake_rounded, '${profile.age} лет'),
+            _infoRow(
+              context,
+              Icons.cake_rounded,
+              '${profile.age} ${_yearsWord(profile.age)}',
+            ),
             _infoRow(context, Icons.flag_rounded, profile.goalLabel),
             _infoRow(context, Icons.fitness_center_rounded,
                 profile.equipmentLabel),
-            _infoRow(context, Icons.calendar_today_rounded,
-                '${profile.daysPerWeek} дней в неделю'),
+            _infoRow(
+              context,
+              Icons.calendar_today_rounded,
+              '${profile.daysPerWeek} ${_daysWord(profile.daysPerWeek)} в неделю',
+            ),
             // Выбранные дни тренировок («Вт, Пт» или «Не выбрано»)
             _infoRow(context, Icons.event_available_rounded,
                 profile.trainingWeekdaysLabel),
@@ -464,4 +486,3 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     );
   }
 }
-

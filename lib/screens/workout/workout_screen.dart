@@ -460,10 +460,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     }
   }
 
-  // 👇 ИЗМЕНЕНО: всегда перезагружаем данные после возврата из конструктора.
-  // При завершении тренировки конструктор заменяется на экран поздравления
-  // (pushReplacement), поэтому исходный push завершается с null — на newDay
-  // ориентироваться нельзя.
   Future<void> _openCustomBuilder() async {
     if (_activeProfile == null) return;
     final newDay = await Navigator.push<WorkoutDay>(
@@ -1020,7 +1016,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               const SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFDCB6E), Color(0xFFE17055)]), borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: Color(0xFFFDCB6E).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]),
+                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFDCB6E), Color(0xFFE17055)]), borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: const Color(0xFFFDCB6E).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('🔥', style: TextStyle(fontSize: 14)), const SizedBox(width: 4), Text('$_streak ${_streakWord(_streak)} подряд', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12))]),
               ),
             ],
@@ -1284,6 +1280,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final hasPlan = _monthDays.isNotEmpty;
     return Column(
       children: [
+        // ═══ Две большие кнопки ═══
         Row(
           children: [
             Expanded(
@@ -1313,43 +1310,100 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _actionCard(
-                context,
-                icon: Icons.add_task_rounded,
-                label: 'Свой день',
-                gradient: const LinearGradient(colors: [Color(0xFF0984E3), Color(0xFF74B9FF)]),
-                onTap: _generating ? null : _openCustomBuilder,
-                isSmall: true,
+        // ═══ Три узкие кнопки одинаковой высоты ═══
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _smallWhiteOutlineCard(
+                  context,
+                  icon: Icons.add_task_rounded,
+                  label: 'Свой день',
+                  onTap: _generating ? null : _openCustomBuilder,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _actionCard(
-                context,
-                icon: Icons.flash_on_rounded,
-                label: 'Внеплановая',
-                gradient: const LinearGradient(colors: [Color(0xFFE17055), Color(0xFFFDCB6E)]),
-                onTap: _generating ? null : _generateExtraDay,
-                isSmall: true,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _smallWhiteOutlineCard(
+                  context,
+                  icon: Icons.flash_on_rounded,
+                  label: 'Внеплановая', // 👈 убрали слово «тренировка»
+                  onTap: _generating ? null : _generateExtraDay,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _actionCard(
-                context,
-                icon: Icons.folder_copy_rounded,
-                label: 'Шаблоны',
-                gradient: const LinearGradient(colors: [Color(0xFF00CEC9), Color(0xFF81ECEC)]),
-                onTap: _generating ? null : _openTemplates,
-                isSmall: true,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _smallWhiteOutlineCard(
+                  context,
+                  icon: Icons.folder_copy_rounded,
+                  label: 'Шаблоны',
+                  onTap: _generating ? null : _openTemplates,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  // 👇 Узкая кнопка с лёгким фиолетовым подсветом
+  Widget _smallWhiteOutlineCard(
+      BuildContext context, {
+        required IconData icon,
+        required String label,
+        VoidCallback? onTap,
+      }) {
+    final isDisabled = onTap == null;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Opacity(
+      opacity: isDisabled ? 0.5 : 1.0,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: primary.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: primary.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: primary.withValues(alpha: 0.14),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: primary, size: 14),
+              const SizedBox(width: 4),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: primary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1368,15 +1422,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.all(isSmall ? 10.0 : 16.0),
+          padding: EdgeInsets.all(isSmall ? 10.0 : 22.0),
           decoration: BoxDecoration(
             gradient: gradient,
-            borderRadius: BorderRadius.circular(isSmall ? 14 : 20),
+            borderRadius: BorderRadius.circular(isSmall ? 14 : 22),
             boxShadow: [
               BoxShadow(
                 color: gradient.colors.first.withValues(alpha: isDisabled ? 0.15 : 0.3),
-                blurRadius: isSmall ? 6 : 16,
-                offset: Offset(0, isSmall ? 4 : 8),
+                blurRadius: isSmall ? 6 : 18,
+                offset: Offset(0, isSmall ? 4 : 10),
               ),
             ],
           ),
@@ -1386,20 +1440,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             children: [
               isLoading
                   ? SizedBox(
-                width: isSmall ? 20 : 28,
-                height: isSmall ? 20 : 28,
+                width: isSmall ? 20 : 34,
+                height: isSmall ? 20 : 34,
                 child: const CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
               )
-                  : Icon(icon, color: Colors.white, size: isSmall ? 22 : 28),
-              SizedBox(height: isSmall ? 6 : 12),
+                  : Icon(icon, color: Colors.white, size: isSmall ? 22 : 36),
+              SizedBox(height: isSmall ? 6 : 14),
               Text(
                 label,
                 textAlign: isSmall ? TextAlign.center : TextAlign.start,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: isSmall ? 11 : 15,
-                  fontWeight: FontWeight.w700,
-                  height: 1.1,
+                  fontSize: isSmall ? 11 : 18,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

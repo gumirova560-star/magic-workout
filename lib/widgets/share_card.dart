@@ -41,7 +41,7 @@ class ShareCard extends StatelessWidget {
 
   // 👇 ПАРАМЕТРЫ ДЛЯ НЕДЕЛЬ
   final bool isWeekInProgress;
-  final int? plannedDays; // 👈 ИЗМЕНЕНО: теперь nullable (может быть null для разовых)
+  final int? plannedDays; // 👈 nullable (может быть null для разовых)
 
   const ShareCard({
     super.key,
@@ -63,7 +63,7 @@ class ShareCard extends StatelessWidget {
     this.challengeSubStat,
     this.challengeTimeStat,
     this.isWeekInProgress = false,
-    this.plannedDays = 3, // 👈 Оставили дефолтное значение 3, но теперь принимает null
+    this.plannedDays = 3,
   });
 
   String get _minutesLabel {
@@ -123,7 +123,7 @@ class ShareCard extends StatelessWidget {
   String get _headline {
     switch (mode) {
       case ShareCardMode.workout: return 'Тренировка завершена!';
-      case ShareCardMode.week: return 'Неделя завершена!'; // 👇 огонёк переехал в подзаголовок
+      case ShareCardMode.week: return 'Неделя завершена!';
       case ShareCardMode.cycle: return 'Цикл завершён! 🏆';
       case ShareCardMode.challenge: return 'Челлендж пройден! 🔥';
     }
@@ -134,7 +134,6 @@ class ShareCard extends StatelessWidget {
       case ShareCardMode.workout:
         return 'Ещё один шаг к цели';
       case ShareCardMode.week:
-      // 👇 Огонёк теперь живёт здесь — заголовок недели без эмодзи
         return realStreak >= 2
             ? 'Уже $realStreak ${_weeksWord(realStreak)} без пропусков! 🔥'
             : 'Отличная работа, продолжай! 🔥';
@@ -155,7 +154,6 @@ class ShareCard extends StatelessWidget {
     }
   }
 
-  // 👇 ИЗМЕНЕНО: пути через единый хелпер, формат — в константе _fairyExt
   String get _fairyImage {
     switch (mode) {
       case ShareCardMode.workout: return _fairyAsset('fairy_happy');
@@ -235,7 +233,6 @@ class ShareCard extends StatelessWidget {
                 ),
                 const Spacer(),
 
-                // 👇 ЗАМЕНИЛИ ПРИВЕТСТВИЕ
                 Text(
                     mode == ShareCardMode.challenge ? 'Настоящий вызов!' : 'Вызов принят!',
                     style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w500)
@@ -249,7 +246,7 @@ class ShareCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-                  child: Text(_pillText, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis), // 👇 _pillText вместо title
+                  child: Text(_pillText, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(height: 24),
 
@@ -284,7 +281,6 @@ class ShareCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
 
-                        // 👇 Карточка дня при активной неделе: зелёная галочка
                         if (mode == ShareCardMode.workout && isWeekInProgress)
                           Expanded(
                             child: _buildStatTile(
@@ -294,7 +290,6 @@ class ShareCard extends StatelessWidget {
                               topLabel: 'Тренировка',
                             ),
                           )
-                        // 👇 ДОБАВЛЕНО: Разовая / внеплановая тренировка
                         else if (mode == ShareCardMode.workout && plannedDays == null)
                           Expanded(
                             child: _buildStatTile(
@@ -304,7 +299,6 @@ class ShareCard extends StatelessWidget {
                               topLabel: 'Тренировка',
                             ),
                           )
-                        // 👇 Неделя завершена: серия — отдельная сущность.
                         else if (mode == ShareCardMode.week)
                             Expanded(
                               child: _buildStatTile(
@@ -326,15 +320,21 @@ class ShareCard extends StatelessWidget {
                 ),
                 const Spacer(),
 
+                // 👇 ФЕЯ: увеличена и обрезаны прозрачные бока через cover
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Image.asset(
                       _fairyImage,
-                      width: 115,
-                      height: 115,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome_rounded, size: 80, color: Colors.white54),
+                      width: 150,                 // 👈 было 115
+                      height: 150,
+                      fit: BoxFit.cover,          // 👈 было contain
+                      alignment: Alignment.center,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 100,
+                        color: Colors.white54,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

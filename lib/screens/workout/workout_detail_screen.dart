@@ -930,30 +930,41 @@ final couldF = isFemale ? 'могла' : 'мог';
 final readyF = isFemale ? 'Ты готова' : 'Ты готов';
 
 if (week == 2) {
-title = wasTired ? 'Неделя 2: Лёгкий разгон 🌿' : 'Неделя 2: Работа над ошибками 📈';
-if (notDoneExercises.isNotEmpty) {
-message = wasTired
-? 'Привет, $name! $softIntro В прошлый раз ты $didLessF меньше — давай мягко добьём то, что осталось:\n${notDoneExercises.take(5).join('\n')}.\n\nСколько комфортно — столько и делаем, а план догоним вместе! 🌿'
-: 'Привет, $name! На прошлой неделе ты $didNot:\n${notDoneExercises.take(5).join('\n')}.\n\nДавай на этой неделе доделаем всё по плану! 🔥';
-} else if (repsNotDone.isNotEmpty) {
-message = wasTired
-? 'Привет, $name! $softIntro Норму тогда не догнали — ничего страшного. На этой неделе эти повторы берём мягко: сделай сколько комфортно, остальное подтянется. 🔥'
-: 'Привет, $name! На прошлой неделе ты $didNot норму в:\n${repsNotDone.take(5).join('\n')}.\n\nНа этой неделе мы закрепляем эти повторы, чтобы ты $couldF догнать план. На остальных упражнениях повторы увеличены! 🔥';
-} else if (weightNotDone.isNotEmpty) {
-if (isHome && !hasHomeWeights) {
-message = 'Привет, $name! Ты отлично $coped! На этой неделе добавляем повторения, чтобы стимулировать мышцы. Всё по плану! 🚀';
-} else if (isHome) {
-message = 'Привет, $name! На прошлой неделе нагрузка была ниже плана в:\n${repsNotDone.isEmpty ? notDoneExercises.take(5).join('\n') : repsNotDone.take(5).join('\n')}.\n\nНа этой неделе добавляем повторения — следим за техникой! 💪';
-} else {
-message = 'Привет, $name! На прошлой неделе не хватило веса в:\n${weightNotDone.take(5).join('\n')}.\n\nВес оставляем прежним, но добавляем повторения. Работаем над техникой! 💪';
-}
-} else {
-if (isHome) {
-message = 'Привет, $name! Ты отлично $coped! На этой неделе добавляем повторения, чтобы мышцы прогрессировали. Всё по плану! 🚀';
-} else {
-message = 'Привет, $name! Ты отлично $coped! На этой неделе мы не трогаем вес, но добавляем повторения, чтобы стимулировать мышцы. Всё по плану! 🚀';
-}
-}
+  final bool hasErrors = notDoneExercises.isNotEmpty ||
+      repsNotDone.isNotEmpty ||
+      weightNotDone.isNotEmpty;
+
+  if (wasTired) {
+    title = 'Неделя 2: Лёгкий разгон 🌿';
+  } else if (hasErrors) {
+    title = 'Неделя 2: Работа над ошибками 📈';
+  } else {
+    title = 'Неделя 2: Закрепляем результат 📈';
+  }
+
+  if (notDoneExercises.isNotEmpty) {
+    message = wasTired
+        ? 'Привет, $name! $softIntro В прошлый раз ты $didLessF меньше — давай мягко добьём то, что осталось:\n${notDoneExercises.take(5).join('\n')}.\n\nСколько комфортно — столько и делаем, а план догоним вместе! 🌿'
+        : 'Привет, $name! На прошлой неделе ты $didNot:\n${notDoneExercises.take(5).join('\n')}.\n\nДавай на этой неделе доделаем всё по плану! 🔥';
+  } else if (repsNotDone.isNotEmpty) {
+    message = wasTired
+        ? 'Привет, $name! $softIntro Норму тогда не догнали — ничего страшного. На этой неделе эти повторы берём мягко: сделай сколько комфортно, остальное подтянется. 🔥'
+        : 'Привет, $name! На прошлой неделе ты $didNot норму в:\n${repsNotDone.take(5).join('\n')}.\n\nНа этой неделе мы закрепляем эти повторы, чтобы ты $couldF догнать план. На остальных упражнениях повторы увеличены! 🔥';
+  } else if (weightNotDone.isNotEmpty) {
+    if (isHome && !hasHomeWeights) {
+      message = 'Привет, $name! Ты отлично $coped! На этой неделе добавляем повторения, чтобы стимулировать мышцы. Всё по плану! 🚀';
+    } else if (isHome) {
+      message = 'Привет, $name! На прошлой неделе нагрузка была ниже плана в:\n${repsNotDone.isEmpty ? notDoneExercises.take(5).join('\n') : repsNotDone.take(5).join('\n')}.\n\nНа этой неделе добавляем повторения — следим за техникой! 💪';
+    } else {
+      message = 'Привет, $name! На прошлой неделе не хватило веса в:\n${weightNotDone.take(5).join('\n')}.\n\nВес оставляем прежним, но добавляем повторения. Работаем над техникой! 💪';
+    }
+  } else {
+    if (isHome) {
+      message = 'Привет, $name! Ты отлично $coped! На этой неделе добавляем повторения, чтобы мышцы прогрессировали. Всё по плану! 🚀';
+    } else {
+      message = 'Привет, $name! Ты отлично $coped! На этой неделе мы не трогаем вес, но добавляем повторения, чтобы стимулировать мышцы. Всё по плану! 🚀';
+    }
+  }
 } else if (week == 3) {
 title = wasTired
 ? 'Неделя 3: Набираем ход 🚀'
@@ -1301,25 +1312,26 @@ style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
 textAlign: TextAlign.center,
 ),
 const SizedBox(height: 16),
-Row(
-crossAxisAlignment: CrossAxisAlignment.center,
-children: [
-Image.asset(
-'assets/fairy/fairy_happy.webp',
-width: 80,
-height: 80,
-fit: BoxFit.contain,
-),
-const SizedBox(width: 12),
-Expanded(
-child: Text(
-'$ready выполнить план? Если тяжело — ничего страшного: '
-'сделай меньше повторов, а норму догоним в следующий раз.',
-style: const TextStyle(fontSize: 15, color: Colors.grey),
-),
-),
-],
-),
+  Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Image.asset(
+        'assets/fairy/fairy_happy.webp',
+        width: 100,
+        height: 100,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          '$ready выполнить план? Если тяжело — ничего страшного: '
+              'сделай меньше повторов, а норму догоним в следующий раз.',
+          style: const TextStyle(fontSize: 15, color: Colors.grey),
+        ),
+      ),
+    ],
+  ),
 const SizedBox(height: 24),
 Row(
 children: [
@@ -1639,12 +1651,13 @@ duration: const Duration(seconds: 3),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 👇 Фея — с фолбэком, если ассет не загрузился
+                // 👇 Фея — крупнее и с обрезкой прозрачных боков
                 Image.asset(
                   'assets/fairy/fairy_happy.webp',
-                  width: 96,
-                  height: 96,
-                  fit: BoxFit.contain,
+                  width: 120,                 // 👈 было 96
+                  height: 120,
+                  fit: BoxFit.cover,          // 👈 было contain — режем поля по бокам
+                  alignment: Alignment.center,
                   errorBuilder: (_, __, ___) => const Icon(
                     Icons.auto_awesome_rounded,
                     size: 72,
@@ -1653,7 +1666,6 @@ duration: const Duration(seconds: 3),
                 ),
                 const SizedBox(height: 16),
 
-                // 👇 Заголовок по имени: «Отличная работа, Альфия! 💪»
                 Text(
                   'Отличная работа$namePart! 💪',
                   textAlign: TextAlign.center,

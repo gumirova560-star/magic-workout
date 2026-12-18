@@ -183,13 +183,13 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  // 👇 Картинка асаны внутри круга таймера (опущена ниже)
+  // Картинка асаны внутри круга таймера (опущена ниже)
   Widget _buildPoseImage(Stretch? stretch, Color color) {
     if (stretch != null) {
       final paths = getFairyImagesByExerciseName(stretch.name);
       if (paths.isNotEmpty) {
         return Transform.translate(
-          offset: const Offset(0, 28), // 👈 было 14 — опустили ещё ниже
+          offset: const Offset(0, 28), // опустили ниже
           child: SizedBox(
             height: 110,
             child: Transform.scale(
@@ -301,7 +301,7 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
                   ),
                 ),
                 Transform.translate(
-                  offset: const Offset(0, 8), // 👈 весь блок чуть ниже
+                  offset: const Offset(0, 8), // весь блок чуть ниже
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -331,8 +331,10 @@ class _YogaPlayerScreenState extends State<YogaPlayerScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
+            // 👇 Длительность и стороны — из ШАГА, а не из позы:
+            // у верблюда в позе жёстко 30 сек, а в шаге — честные 90.
             Text(
-              '${stretch.durationLabel}${stretch.bothSides ? " · 2 стороны" : ""}',
+              '${step.durationSeconds} сек${step.bothSides ? " · 2 стороны" : ""}',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),

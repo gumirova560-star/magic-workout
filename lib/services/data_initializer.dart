@@ -23,7 +23,7 @@ class DataInitializer {
       return;
     }
 
-    // 👇 НОВОЕ: база непуста — всё равно синхронизируем каталог упражнений.
+    // 👇 База непуста — синхронизируем каталог упражнений.
     // syncExercises идемпотентен: обновляет встроенные записи (isCustom = 0)
     // по нормализованному имени и добавляет отсутствующие. Так новые
     // упражнения из exercises_data.dart попадают в базу без бампа версии.
@@ -51,23 +51,41 @@ class DataInitializer {
     final sessions = getYogaSessionsData();
     final stepsData = getYogaStepsData();
 
+    // 👇 Карту «имя → id» строим из записей В БАЗЕ (у них есть id),
+    // а не из исходных объектов (у тех id == null до вставки).
+    // Приоритет — йога-категории: у «Позы голубя», «Позы ребёнка» и
+    // «Наклона вперёд сидя» есть двойники в classic-растяжке, а для
+    // йога-сессий нужна йога-версия с правильной техникой и картинкой.
+    final insertedStretches = await db.getStretches();
+    final byName = <String, int>{};
+    for (final s in insertedStretches) {
+      final isYoga = s.category == 'yoga';
+      final current = byName[s.name];
+      if (current == null || isYoga) {
+        byName[s.name] = s.id!;
+      }
+    }
+
     for (int i = 0; i < sessions.length; i++) {
       final sessionId = await db.addYogaSession(sessions[i]);
 
       if (i < stepsData.length) {
-        final steps = stepsData[i];
+        // 👇 Разворачиваем круги перед записью: плеер листает
+        // уже плоский список шагов и не знает про rounds.
+        final steps = expandRounds(stepsData[i]);
+
         for (int j = 0; j < steps.length; j++) {
           final stepData = steps[j];
 
-          final stretch = await db.getStretchByName(stepData.stretchName);
-          if (stretch?.id == null) {
+          final stretchId = byName[stepData.stretchName];
+          if (stretchId == null) {
             print('⚠️ Поза не найдена: ${stepData.stretchName}');
             continue;
           }
 
           await db.addYogaStep(YogaStep(
             sessionId: sessionId,
-            stretchId: stretch!.id!,
+            stretchId: stretchId,
             order: j + 1,
             durationSeconds: stepData.durationSeconds,
             bothSides: stepData.bothSides,

@@ -7,19 +7,19 @@ import 'energy_service.dart';
 class GardenService {
   static const String currentPattern = 'free_sandbox';
 
-  // 👇 СЕТКА УВЕЛИЧЕНА ДО 20x40 (800 клеток)
+  // СЕТКА 20x40 (800 клеток)
   static const int gridColumns = 20;
   static const int gridRows = 40;
   static const int totalGridCells = gridColumns * gridRows;
 
-  // 👇 НОВОЕ: стоимость оживления завядшего цветка
+  // Стоимость оживления завядшего цветка
   static const int reviveCost = 30;
 
   // ═══ ЦЕНЫ И ВОЗВРАТЫ ДЕКОРА ═══
   // Единственный источник цен: меню покупки в саду и возврат при удалении
   // берут значения отсюда. Поменяешь цену — она изменится везде сразу.
-  // 'legendary' покупается нельзя (только награда за легендарные упражнения),
-  // поэтому его цена и возврат = 0.
+  // 'legendary' купить нельзя (только награда за легендарные упражнения),
+  // поэтому его цена и возврат = 0. Убрать его тоже нельзя — см. removeItem.
   static const Map<String, int> decorCosts = {
     'normal': 15, // лотос
     'stone': 10, // тропинка
@@ -32,7 +32,7 @@ class GardenService {
     'lamp': 70, // волшебный фонарь
     'pond': 80, // магический пруд
     'arch': 100, // розовая арка
-    'legendary': 0, // нельзя купить — только награда за легендарные упражнения
+    'legendary': 0, // нельзя купить и убрать — только награда
     'wilted': 0, // завядший — возврата нет, только оживление за 30 ⚡
   };
 
@@ -151,7 +151,7 @@ class GardenService {
       profileId: profileId,
       delta: -cost,
       reason: 'garden_flower_buy',
-      // 👇 Траты повторяемы: не передаём refId, иначе UNIQUE
+      // Траты повторяемы: не передаём refId, иначе UNIQUE
       // (profileId, reason, refId) в energy_transactions заблокирует
       // вторую покупку лотоса на тот же слот навсегда (после
       // «поставил → убрал → поставил снова»)
@@ -182,12 +182,12 @@ class GardenService {
     required int slotIndex,
     required String type,
   }) async {
-    // 👇 Защита: золотой цветок и завядший нельзя купить — только награда/оживление
+    // Защита: золотой лотос и завядший нельзя купить — только награда/оживление
     if (type == 'legendary' || type == 'wilted') {
       return 'Этот предмет нельзя купить';
     }
 
-    // 👇 Проверка клетки с учётом слоёв: пол можно под объект,
+    // Проверка клетки с учётом слоёв: пол можно под объект,
     // объект — на клетку с полом, но не на другой объект
     if (!await isSlotFreeFor(profileId: profileId, slotIndex: slotIndex, type: type)) {
       return 'Клетка занята другим предметом';
@@ -195,7 +195,7 @@ class GardenService {
 
     final db = await DatabaseHelper.instance.database;
 
-    // 👇 Цена из единого справочника (раньше была if-цепочка)
+    // Цена из единого справочника
     final cost = decorCosts[type] ?? 10;
 
     final currentBalance = await EnergyService.getBalance(profileId);
@@ -205,7 +205,7 @@ class GardenService {
       profileId: profileId,
       delta: -cost,
       reason: 'garden_decor_$type',
-      // 👇 Траты повторяемы: не передаём refId, иначе UNIQUE
+      // Траты повторяемы: не передаём refId, иначе UNIQUE
       // (profileId, reason, refId) в energy_transactions заблокирует
       // вторую покупку того же декора на тот же слот навсегда
       // (после «поставил → убрал → поставил снова»)
@@ -239,6 +239,10 @@ class GardenService {
     );
   }
 
+  /// Перемещение предмета между клетками.
+  /// Слои двигаются по отдельности: объект на тропинке тащится как объект,
+  /// тропинка остаётся на месте. Тропинку можно тащить на пустую клетку
+  /// и под объект, но не на другую тропинку.
   static Future<bool> moveItem(int profileId, int oldSlotIndex, int newSlotIndex) async {
     final db = await DatabaseHelper.instance.database;
 
@@ -248,63 +252,39 @@ class GardenService {
       whereArgs: [profileId, oldSlotIndex],
     );
     if (rows.isEmpty) return false;
-    final type = rows.first['flowerType'] as String? ?? 'normal';
 
-    // 👈 НОВОЕ: завядший цветок не перемещается — только оживляется на месте
-    if (type == 'wilted') return false;
+    // Завядший цветок не перемещается — только оживляется на месте
+    if (rows.any((r) => (r['flowerType'] as String?) == 'wilted')) return false;
 
-    // Целевая клетка должна быть свободна с учётом типа двигаемого предмета,
-    // при этом сам предмет на старой клетке проверке не мешает
+    // Определяем, какой слой тащим: если на клетке объект + тропинка,
+    // пользователь тянет объект (он виден сверху), тропинка остаётся.
+    final objectRow = rows.firstWhere(
+          (r) => !floorTypes.contains(r['flowerType'] as String?),
+      orElse: () => rows.first,
+    );
+    final movingType = objectRow['flowerType'] as String? ?? 'normal';
+    final bool movingFloor = floorTypes.contains(movingType);
+
+    // Занятость считаем только в слое перетаскиваемого предмета:
+    // двигаем пол — мешает другой пол; объект — другой объект.
+    // Сам предмет на старой клетке проверке не мешает.
     final occupied = <int>{};
     for (final item in await getGarden(profileId)) {
-      if (item['slotIndex'] == oldSlotIndex) continue; // сам себя не считаем
+      if (item['slotIndex'] == oldSlotIndex) continue;
       final t = item['flowerType'] as String?;
-      if (floorTypes.contains(type)) {
-        // двигаем пол: мешает только другой пол
-        if (t != null && floorTypes.contains(t)) {
-          occupied.add(item['slotIndex'] as int);
-        }
-      } else {
-        // двигаем объект: мешает только другой объект, тропинка — нет
-        if (t != null && !floorTypes.contains(t)) {
-          occupied.add(item['slotIndex'] as int);
-        }
+      if (t == null) continue;
+      if (floorTypes.contains(t) == movingFloor) {
+        occupied.add(item['slotIndex'] as int);
       }
     }
     if (occupied.contains(newSlotIndex)) return false;
 
-    // 👇 ФИКС БАГА 7: переносим только свой слой. Если на клетке лежат
-    // и объект, и тропинка — тащим тот предмет, что виден сверху
-    // (объект). Тропинка остаётся на прежнем месте.
-    final bool movingFloor = floorTypes.contains(type);
-    String? carryingType;
-    if (rows.length > 1) {
-      // На клетке две записи: объект + пол. Смотрим тип верхнего
-      // (не-пол) предмета — его и тащим, если тащим не пол.
-      final other = rows.firstWhere(
-            (r) => !floorTypes.contains(r['flowerType'] as String?),
-        orElse: () => rows.first,
-      );
-      carryingType = other['flowerType'] as String?;
-      if (movingFloor) carryingType = type;
-    }
-
-    if (carryingType != null) {
-      await db.update(
-        'garden_flowers',
-        {'slotIndex': newSlotIndex},
-        where: 'profileId = ? AND slotIndex = ? AND flowerType = ?',
-        whereArgs: [profileId, oldSlotIndex, carryingType],
-      );
-    } else {
-      // Обычный случай: на клетке одна запись
-      await db.update(
-        'garden_flowers',
-        {'slotIndex': newSlotIndex},
-        where: 'profileId = ? AND slotIndex = ? AND flowerType = ?',
-        whereArgs: [profileId, oldSlotIndex, type],
-      );
-    }
+    await db.update(
+      'garden_flowers',
+      {'slotIndex': newSlotIndex},
+      where: 'profileId = ? AND slotIndex = ? AND flowerType = ?',
+      whereArgs: [profileId, oldSlotIndex, movingType],
+    );
     return true;
   }
 
@@ -312,7 +292,11 @@ class GardenService {
       {String? type}) async {
     final db = await DatabaseHelper.instance.database;
 
-    // 👇 ФИКС БАГА 7: удаляем только указанный слой (type), а не всё на клетке.
+    // 👇 Золотой лотос удалить нельзя: он не покупается, а потерять
+    // награду за легендарное упражнение по случайному тапу обидно.
+    if (type == 'legendary') return;
+
+    // Удаляем только указанный слой (type), а не всё на клетке.
     // Убираешь предмет — тропинка под ним остаётся; убираешь тропинку —
     // предмет остаётся. Проверка «завядший» тоже работает по своей строке.
     final rows = await db.query('garden_flowers',
@@ -331,7 +315,7 @@ class GardenService {
         profileId: profileId,
         delta: refundAmount,
         reason: 'garden_item_removed',
-        // 👇 Возвраты повторяемы: с refId UNIQUE заблокировал бы
+        // Возвраты повторяемы: с refId UNIQUE заблокировал бы
         // второй возврат с той же клетки после повторной покупки
         refId: null,
       );
@@ -347,23 +331,24 @@ class GardenService {
     );
   }
 
-  // 👇 НОВОЕ: оживление завядшего цветка за 30 ⚡.
-  // Возвращает null при успехе или текст причины отказа.
+  /// Оживление завядшего цветка за 30 ⚡.
+  /// Возвращает null при успехе или текст причины отказа.
   static Future<String?> reviveWiltedFlower({
     required int profileId,
     required int slotIndex,
   }) async {
     final db = await DatabaseHelper.instance.database;
+
+    // 👇 ФИКС: фильтруем сразу по типу 'wilted'. Иначе при цветке
+    // на тропинке limit: 1 мог вернуть строку тропинки, и цветок
+    // навсегда отвечал бы «Этот цветок не завял».
     final rows = await db.query(
       'garden_flowers',
-      where: 'profileId = ? AND slotIndex = ?',
-      whereArgs: [profileId, slotIndex],
+      where: 'profileId = ? AND slotIndex = ? AND flowerType = ?',
+      whereArgs: [profileId, slotIndex, 'wilted'],
       limit: 1,
     );
     if (rows.isEmpty) return 'Цветок не найден';
-    if ((rows.first['flowerType'] as String?) != 'wilted') {
-      return 'Этот цветок не завял';
-    }
 
     final balance = await EnergyService.getBalance(profileId);
     if (balance < reviveCost) return 'Недостаточно энергии! 😢';
@@ -372,7 +357,7 @@ class GardenService {
       profileId: profileId,
       delta: -reviveCost,
       reason: 'garden_flower_revive',
-      // 👇 Трата повторяемая: цветок может завять снова и снова,
+      // Трата повторяемая: цветок может завять снова и снова,
       // refId с UNIQUE заблокировал бы второе оживление навсегда
       refId: null,
     );

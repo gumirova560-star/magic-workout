@@ -440,15 +440,29 @@ class _GardenScreenState extends State<GardenScreen> {
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 20),
-                Text(
-                  'Зажми этот предмет пальцем и перетащи на свободную клетку, чтобы переместить его.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 14,
-                      color: sheetTheme.colorScheme.onSurface
-                          .withValues(alpha: 0.5)),
-                ),
-                const SizedBox(height: 20),
+                if (type == 'legendary') ...[
+                  // Золотой лотос — награда, не товар: убрать нельзя,
+                  // чтобы случайно не потерять навсегда.
+                  Text(
+                    'Золотой лотос — особая награда за легендарные упражнения. Его нельзя купить или убрать.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: sheetTheme.colorScheme.onSurface
+                            .withValues(alpha: 0.6)),
+                  ),
+                  const SizedBox(height: 16),
+                ] else ...[
+                  Text(
+                    'Зажми этот предмет пальцем и перетащи на свободную клетку, чтобы переместить его.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: sheetTheme.colorScheme.onSurface
+                            .withValues(alpha: 0.5)),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 if (type != 'stone' && !_floorMap.containsKey(index))
                   ListTile(
                     leading: const Icon(Icons.grid_on_rounded,
@@ -472,20 +486,23 @@ class _GardenScreenState extends State<GardenScreen> {
                       }
                     },
                   ),
-                ListTile(
-                  leading: const Icon(Icons.delete_outline_rounded,
-                      color: Colors.red),
-                  title: Text('Убрать (вернуть $refund ⚡️)'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    setState(() => _gardenMap.remove(index));
-                    await GardenService.removeItem(
-                        widget.profileId, index, refund,
-                        type: type);
-                    if (!mounted) return;
-                    _loadGarden();
-                  },
-                ),
+                if (type != 'legendary')
+                  ListTile(
+                    leading: const Icon(Icons.delete_outline_rounded,
+                        color: Colors.red),
+                    title: Text('Убрать (вернуть $refund ⚡️)'),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      if (_gardenMap.containsKey(index)) {
+                        setState(() => _gardenMap.remove(index));
+                      }
+                      await GardenService.removeItem(
+                          widget.profileId, index, refund,
+                          type: type);
+                      if (!mounted) return;
+                      _loadGarden();
+                    },
+                  ),
               ],
             ),
           ),
@@ -628,6 +645,11 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 
+  // Клетка, где лежит тропинка и БЕЗ объекта. Именно её тап открывает
+  // меню тропинки, и именно её предмет тащит как «пол».
+  bool _isFloorOnly(int index) =>
+      _floorMap.containsKey(index) && !_gardenMap.containsKey(index);
+
   // Имена файлов без расширения: формат добавляет _flowerAsset.
   static const Map<String, ({String image, double? overflow, double drag})>
   _itemVisuals = {
@@ -656,14 +678,15 @@ class _GardenScreenState extends State<GardenScreen> {
       );
     }
 
+    // 👇 ФИКС: явный Image вместо пустого контейнера. Контейнер без
+    // размеров в drag-фидбэке (внутри FittedBox) сжимался в ноль —
+    // перетаскиваемая тропинка была невидимой.
     if (type == 'stone') {
-      return Container(
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage(_flowerAsset('stone')),
-            fit: BoxFit.fill,
-          ),
-        ),
+      return Image.asset(
+        _flowerAsset('stone'),
+        fit: BoxFit.fill,
+        errorBuilder: (context, error, stackTrace) =>
+        const Icon(Icons.broken_image, color: Colors.red, size: 30),
       );
     }
 
@@ -700,9 +723,11 @@ class _GardenScreenState extends State<GardenScreen> {
         if (floor != null) {
           final imageWidget = _getItemImage('stone');
           return DragTarget<int>(
+            // Принимаем только перетаскиваемые ОБЪЕКТЫ: тропинку на
+            // тропинку класть нельзя, а объект поверх объекта — тоже.
             onWillAcceptWithDetails: (details) =>
             details.data != index &&
-                !_floorMap.containsKey(details.data) &&
+                !_isFloorOnly(details.data) &&
                 !_gardenMap.containsKey(index),
             onAcceptWithDetails: (details) async {
               await GardenService.moveItem(widget.profileId, details.data, index);
@@ -743,10 +768,9 @@ class _GardenScreenState extends State<GardenScreen> {
         }
 
         return DragTarget<int>(
-          onWillAcceptWithDetails: (details) =>
-          details.data != index &&
-              !_gardenMap.containsKey(index) &&
-              !_floorMap.containsKey(index),
+          // Свободная клетка: сюда можно тащить и тропинку, и объект —
+          // занятость дальше проверяет сервис в своём слое.
+          onWillAcceptWithDetails: (details) => details.data != index,
           onAcceptWithDetails: (details) async {
             await GardenService.moveItem(widget.profileId, details.data, index);
             if (!mounted) return;
@@ -808,9 +832,12 @@ class _GardenScreenState extends State<GardenScreen> {
       ),
       childWhenDragging: Opacity(opacity: 0.3, child: imageWidget),
       child: DragTarget<int>(
+        // 👇 ФИКС: на клетку с объектом кладём ТОЛЬКО тропинку.
+        // Раньше объект, стоящий на тропинке, считался «тропинкой»
+        // (его клетка есть в _floorMap) — и драг тихо проваливался.
         onWillAcceptWithDetails: (details) =>
         details.data != index &&
-            _floorMap.containsKey(details.data) &&
+            _isFloorOnly(details.data) &&
             !_floorMap.containsKey(index),
         onAcceptWithDetails: (details) async {
           await GardenService.moveItem(widget.profileId, details.data, index);
@@ -861,7 +888,7 @@ class _GardenScreenState extends State<GardenScreen> {
                 builder: (ctx) => AlertDialog(
                   title: const Text('Очистить сад?'),
                   content: const Text(
-                      'Все посаженные цветы и декор будут удалены. Начать заново?'),
+                      'Все посаженные цветы и декор будут удалены, энергия за них не вернётся. Начать заново?'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx, false),

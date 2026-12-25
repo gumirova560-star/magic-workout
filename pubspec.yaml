@@ -102,9 +102,10 @@ flutter_launcher_icons:
   adaptive_icon_background: "#6C5CE7"
   adaptive_icon_foreground: "assets/icon/icon.png"
 
-# ═══ ЗЕРКАЛО ДЛЯ СКАЧИВАНИЯ SQLITE (обход блокировки GitHub) ═══
-hooks:
-  user_defines:
-    sqlite3:
-      source: sqlite3
-      url_pattern: "https://gh-proxy.com/https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME"
+# ═══ ЗЕРКАЛО SQLITE: отключено — GitHub доступен напрямую.
+# ═══ Если доступ пропадёт, раскомментируй секцию ниже.
+# hooks:
+#   user_defines:
+#     sqlite3:
+#       source: sqlite3
+#       url_pattern: "https://gh-proxy.com/https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME"

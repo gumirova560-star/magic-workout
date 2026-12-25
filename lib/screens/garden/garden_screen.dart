@@ -60,6 +60,10 @@ class _GardenScreenState extends State<GardenScreen> {
   // Цвет фона под садом
   static const Color _backdropColor = Color(0xFF5A9E45);
 
+  // Масштаб текстуры травы: 0.6 делает травинки мельче,
+  // без уменьшения самого фона (каймы больше нет).
+  static const double _grassScale = 0.6;
+
   @override
   void initState() {
     super.initState();
@@ -1028,19 +1032,18 @@ class _GardenScreenState extends State<GardenScreen> {
                         key: _gardenKey,
                         child: Stack(
                           children: [
+                            // 👇 ФИКС: фон травы занимает весь холст напрямую,
+                            // без Transform.scale — прозрачной каймы больше нет,
+                            // и белая рамка на карточке идёт по контуру сада.
+                            // Размер травинок задаёт scale в DecorationImage.
                             Positioned.fill(
-                              child: ClipRect(
-                                child: Transform.scale(
-                                  scale: 0.6,
-                                  child: Container(
-                                    width: gardenW / 0.6,
-                                    height: gardenH / 0.6,
-                                    decoration: BoxDecoration(
-                                      image: DecorationImage(
-                                        image: AssetImage(_flowerAsset('grass_bg')),
-                                        repeat: ImageRepeat.repeat,
-                                      ),
-                                    ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  image: DecorationImage(
+                                    image: AssetImage(
+                                        _flowerAsset('grass_bg')),
+                                    repeat: ImageRepeat.repeat,
+                                    scale: _grassScale,
                                   ),
                                 ),
                               ),

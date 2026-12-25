@@ -133,7 +133,10 @@ class _GardenScreenState extends State<GardenScreen> {
   Future<void> _shareGarden() async {
     try {
       setState(() => _isCapturing = true);
-      await Future.delayed(const Duration(milliseconds: 100));
+
+      // Дожидаемся окончания текущего кадра, чтобы RepaintBoundary
+      // успел отрисоваться без сетки (isCapturing = true скрывает border).
+      await WidgetsBinding.instance.endOfFrame;
 
       final boundary =
       _gardenKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
@@ -186,28 +189,34 @@ class _GardenScreenState extends State<GardenScreen> {
       canvas.drawRect(
           const Rect.fromLTWH(0, 0, canvasWidth, canvasHeight), bgPaint);
 
-      // 2. Вписываем сад по центру
-      double drawWidth = 960.0;
-      double drawHeight = 1200.0;
-      double targetRatio = drawWidth / drawHeight;
-      double drawX = (canvasWidth - drawWidth) / 2;
-      double drawY = (canvasHeight - drawHeight) / 2;
+      // 2. Вписываем сад по центру — рамка = фактический контур сада.
+      const double maxW = 960.0;
+      const double maxH = 1200.0;
 
-      double srcRatio = gardenImage.width / gardenImage.height;
-      Rect srcRect;
-      if (srcRatio > targetRatio) {
-        double newWidth = gardenImage.height * targetRatio;
-        double left = (gardenImage.width - newWidth) / 2;
-        srcRect =
-            Rect.fromLTWH(left, 0, newWidth, gardenImage.height.toDouble());
+      final double srcRatio = gardenImage.width / gardenImage.height;
+
+      double drawWidth;
+      double drawHeight;
+      if (srcRatio > maxW / maxH) {
+        drawWidth = maxW;
+        drawHeight = drawWidth / srcRatio;
       } else {
-        double newHeight = gardenImage.width / targetRatio;
-        double top = (gardenImage.height - newHeight) / 2;
-        srcRect =
-            Rect.fromLTWH(0, top, gardenImage.width.toDouble(), newHeight);
+        drawHeight = maxH;
+        drawWidth = drawHeight * srcRatio;
       }
-      Rect dstRect = Rect.fromLTWH(drawX, drawY, drawWidth, drawHeight);
 
+      final double drawX = (canvasWidth - drawWidth) / 2;
+      final double drawY = (canvasHeight - drawHeight) / 2;
+
+      final Rect srcRect = Rect.fromLTWH(
+        0,
+        0,
+        gardenImage.width.toDouble(),
+        gardenImage.height.toDouble(),
+      );
+      final Rect dstRect = Rect.fromLTWH(drawX, drawY, drawWidth, drawHeight);
+
+      // Тень под карточкой
       canvas.drawRRect(
         RRect.fromRectAndRadius(
             Rect.fromLTWH(drawX, drawY + 10, drawWidth, drawHeight),
@@ -217,17 +226,22 @@ class _GardenScreenState extends State<GardenScreen> {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20),
       );
 
+      // Сам сад, обрезанный по скруглённому контуру
       canvas.save();
-      RRect roundedFrame =
+      final RRect roundedFrame =
       RRect.fromRectAndRadius(dstRect, const Radius.circular(40));
       canvas.clipRRect(roundedFrame);
       canvas.drawImageRect(gardenImage, srcRect, dstRect,
           Paint()..filterQuality = FilterQuality.high);
       canvas.restore();
 
-      // Белая рамка
+      // Белая рамка — точно по контуру сада (deflate на половину strokeWidth,
+      // чтобы линия лежала внутри и не выходила за край).
       canvas.drawRRect(
-        roundedFrame,
+        RRect.fromRectAndRadius(
+          dstRect.deflate(4),
+          const Radius.circular(40),
+        ),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 8
@@ -292,7 +306,7 @@ class _GardenScreenState extends State<GardenScreen> {
           canvas,
           Offset((canvasWidth - footerText1.width) / 2, canvasHeight - 220));
 
-      // 🔧 Здесь была заглушка 'your-app-link.com' — теперь реальный домен.
+      // Реальный домен вместо заглушки.
       final footerText2 = TextPainter(
         text: const TextSpan(
             text: _appDomain,
@@ -311,9 +325,21 @@ class _GardenScreenState extends State<GardenScreen> {
       await picture.toImage(canvasWidth.toInt(), canvasHeight.toInt());
       final byteData =
       await finalImage.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
+      if (byteData == null) {
+        if (mounted) setState(() => _isCapturing = false);
+        return;
+      }
 
       final bytes = byteData.buffer.asUint8List();
+      if (bytes.isEmpty) {
+        if (mounted) {
+          setState(() => _isCapturing = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Ошибка: PNG не сформирован'),
+              backgroundColor: Colors.red));
+        }
+        return;
+      }
 
       // Сохранение для веба
       if (kIsWeb) {
@@ -342,7 +368,20 @@ class _GardenScreenState extends State<GardenScreen> {
       // Сохранение для мобилок
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/my_garden_story.png');
-      await file.writeAsBytes(bytes);
+      await file.writeAsBytes(bytes, flush: true);
+
+      final size = await file.length();
+      debugPrint('PNG size: $size bytes');
+      if (size == 0) {
+        if (mounted) {
+          setState(() => _isCapturing = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Ошибка: пустой PNG'),
+              backgroundColor: Colors.red));
+        }
+        return;
+      }
+
       final xFile = XFile(file.path);
 
       final isMale = FairyReactionService().profileGender == 'male';

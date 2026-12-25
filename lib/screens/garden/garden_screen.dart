@@ -18,6 +18,9 @@ import 'package:path_provider/path_provider.dart';
 /// При смене формата картинок (png -> webp -> ...) правится только эта строка.
 String _flowerAsset(String name) => 'assets/flowers/$name.webp';
 
+/// Домен для шарящейся карточки сада — правится в одном месте.
+const String _appDomain = 'magic-workout.ru';
+
 class GardenScreen extends StatefulWidget {
   final int profileId;
   const GardenScreen({super.key, required this.profileId});
@@ -289,9 +292,10 @@ class _GardenScreenState extends State<GardenScreen> {
           canvas,
           Offset((canvasWidth - footerText1.width) / 2, canvasHeight - 220));
 
+      // 🔧 Здесь была заглушка 'your-app-link.com' — теперь реальный домен.
       final footerText2 = TextPainter(
         text: const TextSpan(
-            text: 'your-app-link.com',
+            text: _appDomain,
             style: TextStyle(
                 color: Color(0xFFFDCB6E),
                 fontSize: 48,
@@ -345,8 +349,8 @@ class _GardenScreenState extends State<GardenScreen> {
       await Share.shareXFiles(
         [xFile],
         text: isMale
-            ? 'Смотри, какой сад я вырастил! 🌿✨'
-            : 'Смотри, какой сад я вырастила! 🌸✨',
+            ? 'Смотри, какой сад я вырастил! 🌿✨ $_appDomain'
+            : 'Смотри, какой сад я вырастила! 🌸✨ $_appDomain',
       );
     } catch (e) {
       if (mounted) {
@@ -1018,4 +1022,3 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 }
-// ═══ КОНЕЦ ФАЙЛА garden_screen.dart ═══

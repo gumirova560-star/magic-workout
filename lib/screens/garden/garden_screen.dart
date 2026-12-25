@@ -149,7 +149,8 @@ class _GardenScreenState extends State<GardenScreen> {
         return;
       }
 
-      final gardenImage = await boundary.toImage(pixelRatio: 2.0);
+      // 👇 ФИКС: pixelRatio 3.0 — сад чётче на увеличенной карточке.
+      final gardenImage = await boundary.toImage(pixelRatio: 3.0);
 
       setState(() => _isCapturing = false);
 
@@ -194,8 +195,9 @@ class _GardenScreenState extends State<GardenScreen> {
           const Rect.fromLTWH(0, 0, canvasWidth, canvasHeight), bgPaint);
 
       // 2. Вписываем сад по центру — рамка = фактический контур сада.
+      // 👇 ФИКС: maxH 1320 — сад крупнее, поля сверху и снизу меньше.
       const double maxW = 960.0;
-      const double maxH = 1200.0;
+      const double maxH = 1320.0;
 
       final double srcRatio = gardenImage.width / gardenImage.height;
 

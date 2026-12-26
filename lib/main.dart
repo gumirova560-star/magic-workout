@@ -21,7 +21,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/profiles/profile_edit_screen.dart';
 
 // ═══ ПРЕДЗАГРУЗКА КАРТИНОК ═══
-// Глобальный кэш прегретых картинок. Ключ — логическое имя,
+// Глобальный кэш прогретых картинок. Ключ — логическое имя,
 // значение — готовый MemoryImage. Наполняется в main() до runApp,
 // читается в любом месте приложения: preloadedImages['garden_icon'].
 final preloadedImages = <String, ImageProvider>{};
@@ -33,7 +33,6 @@ Future<void> main() async {
   // 👇 Прогреваем иконку сада ДО запуска UI —
   // скачивание стартует до Firebase и БД, поэтому к первому кадру
   // файл уже в памяти, и иконка не «догоняет» интерфейс в Safari.
-  // 👇 Формат обновлён на .webp (все ассеты переведены с png на webp).
   try {
     final iconBytes = await rootBundle.load('assets/flowers/garden_icon.webp');
     preloadedImages['garden_icon'] =
@@ -43,12 +42,6 @@ Future<void> main() async {
   }
 
   // 👇 ИНИЦИАЛИЗАЦИЯ FIREBASE — на ВСЕХ платформах.
-  // Было: условие с !kIsWeb исключало веб, из-за чего на
-  // github.io Firebase оставался неинициализированным и любая
-  // фича с обращением к нему падала с [core/not-initialized].
-  // DefaultFirebaseOptions.currentPlatform сам выберет конфиг
-  // под текущую платформу (android / ios / web),
-  // а try/catch подстрахует платформы без конфига.
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -77,7 +70,6 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  ThemeMode _themeMode = ThemeMode.system;
   bool _loading = true;
   bool _showOnboarding = false;
   bool _needsProfile = false;
@@ -98,7 +90,8 @@ class _MyAppState extends State<MyApp> {
   }
 
   Future<void> _init() async {
-    final mode = await ThemeService.loadThemeMode();
+    // loadThemeMode сам обновит ThemeService.themeModeNotifier
+    await ThemeService.loadThemeMode();
 
     final prefs = await SharedPreferences.getInstance();
     final done = prefs.getBool('fairy_onboarding_done') ?? false;
@@ -107,9 +100,6 @@ class _MyAppState extends State<MyApp> {
     final hasProfile = profiles.isNotEmpty;
 
     // 👇 СТАВИМ ЕЖЕДНЕВНОЕ НАПОМИНАНИЕ НА 18:00
-    // try/catch: если планирование упадёт (например, снова капризнет
-    // система уведомлений), приложение обязано открыться, а не висеть
-    // на крутилке до бесконечности.
     try {
       await NotificationService.scheduleDailyReminder(
         id: 100,
@@ -124,7 +114,6 @@ class _MyAppState extends State<MyApp> {
 
     if (!mounted) return;
     setState(() {
-      _themeMode = mode;
       _showOnboarding = !done;
       _needsProfile = !hasProfile;
       _loading = false;
@@ -147,26 +136,32 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Magic Workout',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: _themeMode,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('ru', 'RU'),
-        Locale('en', 'US'),
-      ],
-      locale: const Locale('ru', 'RU'),
-      home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: _buildHome(),
-      ),
+    // 👇 Слушаем themeModeNotifier — тема применяется мгновенно
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeService.themeModeNotifier,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'Magic Workout',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: mode,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('ru', 'RU'),
+            Locale('en', 'US'),
+          ],
+          locale: const Locale('ru', 'RU'),
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            child: _buildHome(),
+          ),
+        );
+      },
     );
   }
 
@@ -195,4 +190,3 @@ class _MyAppState extends State<MyApp> {
     return const MainScreen(key: ValueKey('main_screen'));
   }
 }
-// ═══ КОНЕЦ ФАЙЛА main.dart ═══

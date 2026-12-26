@@ -4,19 +4,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeService {
   static const _keyThemeMode = 'theme_mode';
 
+  // 👇 Notifier: MaterialApp слушает его (см. main.dart)
+  static final ValueNotifier<ThemeMode> themeModeNotifier =
+      ValueNotifier<ThemeMode>(ThemeMode.system);
+
   static Future<ThemeMode> loadThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
     final value = prefs.getString(_keyThemeMode);
 
+    ThemeMode mode;
     switch (value) {
       case 'light':
-        return ThemeMode.light;
+        mode = ThemeMode.light;
+        break;
       case 'dark':
-        return ThemeMode.dark;
+        mode = ThemeMode.dark;
+        break;
       case 'system':
       default:
-        return ThemeMode.system;
+        mode = ThemeMode.system;
+        break;
     }
+
+    themeModeNotifier.value = mode; // ← обновляем при загрузке
+    return mode;
   }
 
   static Future<void> saveThemeMode(ThemeMode mode) async {
@@ -35,6 +46,7 @@ class ThemeService {
         break;
     }
     await prefs.setString(_keyThemeMode, value);
+    themeModeNotifier.value = mode; // ← уведомляем MaterialApp (тема применится сразу)
   }
 
   static String getThemeModeLabel(ThemeMode mode) {
